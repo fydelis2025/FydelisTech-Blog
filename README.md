@@ -38,42 +38,6 @@ Tabela
 
 ## 🚀 Deploy Local
 
-```
-# Clone o repositório
-git clone <seu-repositorio>
-cd <seu-projeto>
-
-# Instale as dependências
-pip install -r requirements.txt
-
-# Configure as variáveis de ambiente
-export DATABASE_URL="sua-url-do-banco"
-export SECRET_KEY="sua-chave-secreta"
-
-# Execute
-gunicorn --bind 0.0.0.0:8000 app:app
-```
-
----
-
-## 📦 Deploy no Fly.io
-
-```
-# Faça login
-fly auth login
-
-# Inicialize o projeto
-fly launch
-
-# Configure as variáveis secretas
-fly secrets set DATABASE_URL="postgres://usuario:senha@host:5432/banco"
-fly secrets set SECRET_KEY="sua-chave-aqui"
-
-# Faça o deploy
-fly deploy
-```
-
----
 
 ## 🔗 Links
 
