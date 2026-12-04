@@ -1,4 +1,5 @@
 import html
+import math
 import os
 import re
 import secrets
@@ -368,28 +369,49 @@ def logout():
 
 @app.route("/")
 def index():
-    category = request.args.get("categoria", "")
+    category = request.args.get("categoria", "").strip()
     search = request.args.get("q", "").strip()
+    page = request.args.get("page", 1, type=int)
+    per_page = 6  # Múltiplo de 3 para manter o grid sempre alinhado
 
-    query = "SELECT * FROM posts WHERE 1=1"
+    if page < 1:
+        page = 1
+
+    where_clause = " WHERE 1=1"
     params = []
 
     if category:
-        query += " AND category = ?"
+        where_clause += " AND category = ?"
         params.append(category)
 
     if search:
-        query += " AND (title LIKE ? OR content LIKE ? OR tags LIKE ?)"
+        where_clause += " AND (title LIKE ? OR content LIKE ? OR tags LIKE ?)"
         like_term = f"%{search}%"
         params.extend([like_term, like_term, like_term])
 
-    query += " ORDER BY id DESC"
-
     with get_db() as conn:
-        posts = conn.execute(query, params).fetchall()
+        count_row = conn.execute(
+            f"SELECT COUNT(*) AS cnt FROM posts{where_clause}",
+            params,
+        ).fetchone()
+        total_posts = count_row["cnt"] if conn.is_pg else count_row[0]
+
+        total_pages = max(1, math.ceil(total_posts / per_page))
+        if page > total_pages:
+            page = total_pages
+
+        offset = (page - 1) * per_page
+
+        posts = conn.execute(
+            f"SELECT * FROM posts{where_clause} ORDER BY id DESC LIMIT ? OFFSET ?",
+            params + [per_page, offset],
+        ).fetchall()
+
         categories = [
             row["category"]
-            for row in conn.execute("SELECT DISTINCT category FROM posts").fetchall()
+            for row in conn.execute(
+                "SELECT DISTINCT category FROM posts ORDER BY category ASC"
+            ).fetchall()
         ]
 
     return render_template(
@@ -398,6 +420,9 @@ def index():
         categories=categories,
         active_category=category,
         search=search,
+        page=page,
+        total_pages=total_pages,
+        total_posts=total_posts,
     )
 
 
