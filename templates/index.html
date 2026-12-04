@@ -4,10 +4,11 @@
 <style>
     .hero {
         margin-bottom: 1.5rem;
-        padding: 2rem;
+        padding: 2.25rem;
         border-radius: 16px;
         background: linear-gradient(135deg, rgba(157, 78, 221, 0.22), rgba(0, 240, 255, 0.08));
         border: 1px solid rgba(0, 240, 255, 0.3);
+        box-shadow: inset 0 0 40px rgba(157, 78, 221, 0.12);
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -15,15 +16,30 @@
         gap: 1.5rem;
     }
 
+    .hero-badge {
+        display: inline-block;
+        font-family: 'Consolas', 'Fira Code', monospace;
+        font-size: 0.75rem;
+        color: var(--cyan-neon);
+        background: rgba(0, 240, 255, 0.1);
+        border: 1px solid rgba(0, 240, 255, 0.3);
+        padding: 0.2rem 0.65rem;
+        border-radius: 99px;
+        margin-bottom: 0.65rem;
+        letter-spacing: 0.5px;
+    }
+
     .hero h1 {
-        font-size: 1.9rem;
+        font-size: 1.95rem;
         color: #fff;
-        margin-bottom: 0.4rem;
+        margin-bottom: 0.45rem;
+        letter-spacing: -0.3px;
     }
 
     .hero p {
         color: var(--silver-muted);
         max-width: 640px;
+        line-height: 1.55;
     }
 
     /* Faixa de Status do Sistema */
@@ -39,22 +55,27 @@
         border: 1px solid rgba(157, 78, 221, 0.32);
         border-radius: 12px;
         padding: 0.9rem 1.1rem;
+        transition: border-color 0.2s ease;
+    }
+
+    .sys-box:hover {
+        border-color: rgba(0, 240, 255, 0.45);
     }
 
     .sys-label {
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         text-transform: uppercase;
-        letter-spacing: 0.8px;
+        letter-spacing: 0.9px;
         color: var(--silver-muted);
         display: block;
     }
 
     .sys-value {
         font-family: 'Consolas', 'Fira Code', monospace;
-        font-size: 1.05rem;
+        font-size: 1.02rem;
         font-weight: 700;
         color: var(--cyan-neon);
-        margin-top: 0.2rem;
+        margin-top: 0.25rem;
         display: block;
     }
 
@@ -69,10 +90,11 @@
         margin-bottom: 0.85rem;
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: 0.5rem;
     }
 
-    .section-heading span {
+    .section-heading span.prefix {
         color: var(--cyan-neon);
         font-family: monospace;
     }
@@ -114,13 +136,16 @@
         display: block;
     }
 
+    /* Barra de Filtros e Busca */
     .filter-bar {
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
         gap: 1rem;
-        margin-bottom: 1.75rem;
+        margin-bottom: 1.25rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid rgba(157, 78, 221, 0.2);
     }
 
     .categories {
@@ -159,9 +184,36 @@
         padding: 0.5rem 0.9rem;
         border-radius: 8px;
         outline: none;
-        min-width: 230px;
+        min-width: 240px;
+        transition: border-color 0.2s, box-shadow 0.2s;
     }
 
+    .search-input:focus {
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+    }
+
+    /* Barra de Status de Resultados */
+    .results-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.82rem;
+        color: var(--silver-muted);
+        margin-bottom: 1.25rem;
+        font-family: 'Consolas', monospace;
+    }
+
+    .clear-filter {
+        color: var(--cyan-neon);
+        text-decoration: none;
+    }
+
+    .clear-filter:hover {
+        text-decoration: underline;
+    }
+
+    /* Grid de Posts */
     .posts-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
@@ -172,20 +224,21 @@
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        transition: transform 0.2s ease, border-color 0.2s ease;
+        height: 100%;
+        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
 
     .post-card:hover {
         transform: translateY(-4px);
         border-color: var(--cyan-neon);
-        box-shadow: 0 10px 30px rgba(0, 240, 255, 0.15);
+        box-shadow: 0 10px 30px rgba(0, 240, 255, 0.14);
     }
 
     .post-meta {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         margin-bottom: 0.75rem;
     }
 
@@ -199,52 +252,139 @@
     }
 
     .post-title {
-        font-size: 1.25rem;
+        font-size: 1.22rem;
+        line-height: 1.35;
         color: #fff;
         text-decoration: none;
         font-weight: 700;
-        display: block;
-        margin-bottom: 0.65rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        margin-bottom: 0.75rem;
     }
 
     .post-title:hover {
         color: var(--cyan-neon);
     }
 
+    .post-thumb-wrapper {
+        display: block;
+        overflow: hidden;
+        border-radius: 10px;
+        border: 1px solid rgba(0, 240, 255, 0.25);
+        margin-bottom: 0.85rem;
+    }
+
     .post-thumb {
         width: 100%;
         height: 175px;
         object-fit: cover;
-        border-radius: 10px;
-        border: 1px solid rgba(0, 240, 255, 0.25);
-        margin-bottom: 0.85rem;
         display: block;
+        transition: transform 0.35s ease;
+    }
+
+    .post-card:hover .post-thumb {
+        transform: scale(1.03);
     }
 
     .post-excerpt {
         color: var(--silver-muted);
-        font-size: 0.92rem;
+        font-size: 0.91rem;
+        line-height: 1.5;
         margin-bottom: 1.2rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
     }
 
     .tags-list {
         display: flex;
         flex-wrap: wrap;
         gap: 0.4rem;
-        margin-bottom: 1.2rem;
+        margin-bottom: 1.1rem;
     }
 
     .tag {
         font-family: monospace;
-        font-size: 0.78rem;
+        font-size: 0.75rem;
         color: #d8b4fe;
         background: rgba(157, 78, 221, 0.18);
         padding: 0.15rem 0.5rem;
         border-radius: 4px;
     }
 
-    .about-strip {
+    /* Paginação */
+    .pagination-wrapper {
         margin-top: 2.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .pagination {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.45rem;
+    }
+
+    .page-btn {
+        min-width: 38px;
+        height: 38px;
+        padding: 0 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        font-family: 'Consolas', 'Fira Code', monospace;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: none;
+        color: var(--silver-text);
+        background: rgba(16, 9, 32, 0.85);
+        border: 1px solid rgba(157, 78, 221, 0.35);
+        transition: all 0.2s ease;
+    }
+
+    .page-btn:hover:not(.disabled):not(.active) {
+        border-color: var(--cyan-neon);
+        color: var(--cyan-neon);
+        background: rgba(0, 240, 255, 0.08);
+        transform: translateY(-1px);
+    }
+
+    .page-btn.active {
+        background: var(--purple-neon);
+        color: #fff;
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 14px var(--purple-glow);
+    }
+
+    .page-btn.disabled {
+        opacity: 0.35;
+        pointer-events: none;
+        cursor: default;
+    }
+
+    .page-ellipsis {
+        color: var(--silver-muted);
+        padding: 0 0.3rem;
+        font-family: monospace;
+    }
+
+    .page-info {
+        font-size: 0.8rem;
+        color: var(--silver-muted);
+        font-family: 'Consolas', monospace;
+    }
+
+    /* Rodapé Sobre */
+    .about-strip {
+        margin-top: 2.75rem;
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -263,10 +403,11 @@
 
 <section class="hero">
     <div>
+        <span class="hero-badge">KERNEL &amp; SYSTEM DOCS</span>
         <h1>Base de Conhecimento // FydelisTechOS</h1>
         <p>Artigos técnicos, arquitetura bare-metal, Assembly x86_64, drivers nativos, dicas de desenvolvimento e notas de lançamento.</p>
     </div>
-    <a href="{{ url_for('create_post') }}" class="btn btn-primary">Escrever Publicação</a>
+    <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Escrever Publicação</a>
 </section>
 
 <section class="sys-strip">
@@ -289,7 +430,9 @@
 </section>
 
 <section class="modules-section">
-    <h2 class="section-heading"><span>//</span> Módulos &amp; Subsistema Nativo</h2>
+    <h2 class="section-heading">
+        <div><span class="prefix">//</span> Módulos &amp; Subsistema Nativo</div>
+    </h2>
     <div class="modules-grid">
         <a href="{{ url_for('index', q='FydelTerm') }}" class="mod-card">
             <span class="mod-name">FydelTerm</span>
@@ -335,6 +478,19 @@
     </form>
 </div>
 
+{% if total_posts is defined %}
+<div class="results-meta">
+    <span>
+        Exibindo {{ posts|length }} de {{ total_posts }} artigo(s)
+        {% if active_category %} em <strong>{{ active_category }}</strong>{% endif %}
+        {% if search %} para <strong>"{{ search }}"</strong>{% endif %}
+    </span>
+    {% if active_category or search %}
+        <a href="{{ url_for('index') }}" class="clear-filter">[Limpar filtros]</a>
+    {% endif %}
+</div>
+{% endif %}
+
 {% if posts %}
     <div class="posts-grid">
         {% for post in posts %}
@@ -346,10 +502,10 @@
                         <span style="color: var(--silver-muted);">{{ post.created_at }}</span>
                     </div>
 
-                    <a href="{{ url_for('view_post', post_id=post.id) }}" class="post-title">{{ post.title }}</a>
+                    <a href="{{ url_for('view_post', post_id=post.id) }}" class="post-title" title="{{ post.title }}">{{ post.title }}</a>
 
                     {% if thumb %}
-                        <a href="{{ url_for('view_post', post_id=post.id) }}">
+                        <a href="{{ url_for('view_post', post_id=post.id) }}" class="post-thumb-wrapper">
                             <img src="{{ thumb }}" alt="{{ post.title }}" class="post-thumb" loading="lazy">
                         </a>
                     {% endif %}
@@ -374,11 +530,52 @@
             </article>
         {% endfor %}
     </div>
+
+    {# Controle de Paginação #}
+    {% if total_pages is defined and total_pages > 1 %}
+    <nav class="pagination-wrapper" aria-label="Navegação de páginas">
+        <div class="pagination">
+            {# Botão Anterior #}
+            {% if page > 1 %}
+                <a href="{{ url_for('index', page=page-1, categoria=active_category or None, q=search or None) }}" class="page-btn">&larr; Anterior</a>
+            {% else %}
+                <span class="page-btn disabled">&larr; Anterior</span>
+            {% endif %}
+
+            {# Numeração de Páginas com Reticências #}
+            {% for p in range(1, total_pages + 1) %}
+                {% if p == 1 or p == total_pages or (p >= page - 1 and p <= page + 1) %}
+                    <a href="{{ url_for('index', page=p, categoria=active_category or None, q=search or None) }}"
+                       class="page-btn {% if p == page %}active{% endif %}">
+                        {{ p }}
+                    </a>
+                {% elif p == page - 2 or p == page + 2 %}
+                    <span class="page-ellipsis">...</span>
+                {% endif %}
+            {% endfor %}
+
+            {# Botão Próxima #}
+            {% if page < total_pages %}
+                <a href="{{ url_for('index', page=page+1, categoria=active_category or None, q=search or None) }}" class="page-btn">Próxima &rarr;</a>
+            {% else %}
+                <span class="page-btn disabled">Próxima &rarr;</span>
+            {% endif %}
+        </div>
+        <span class="page-info">Página {{ page }} de {{ total_pages }}</span>
+    </nav>
+    {% endif %}
+
 {% else %}
     <div class="glass-card" style="text-align: center; padding: 3rem;">
-        <h3>Nenhuma publicação encontrada</h3>
-        <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Crie seu primeiro artigo técnico sobre o FydelisTechOS.</p>
-        <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Criar Publicação</a>
+        {% if search or active_category %}
+            <h3>Nenhum resultado encontrado</h3>
+            <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Não encontramos artigos com os filtros aplicados.</p>
+            <a href="{{ url_for('index') }}" class="btn btn-outline">Limpar Busca e Filtros</a>
+        {% else %}
+            <h3>Nenhuma publicação encontrada</h3>
+            <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Crie seu primeiro artigo técnico sobre o FydelisTechOS.</p>
+            <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Criar Publicação</a>
+        {% endif %}
     </div>
 {% endif %}
 
