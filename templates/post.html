@@ -12,6 +12,8 @@
 {% block twitter_description %}{{ clean_desc }}{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
+
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -32,6 +34,80 @@
 </script>
 
 <style>
+  /* Estilização dos blocos de código com Syntax Highlighting */
+  .code-block-wrapper {
+    position: relative;
+    margin: 1.4rem 0;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    background: #0b0716;
+    box-shadow: inset 0 0 24px rgba(157, 78, 221, 0.08);
+  }
+
+  .code-block-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.4rem 0.9rem;
+    background: rgba(24, 14, 46, 0.9);
+    border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+    font-family: 'Consolas', 'Fira Code', monospace;
+    font-size: 0.75rem;
+  }
+
+  .code-lang-badge {
+    color: var(--cyan-neon, #00f0ff);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  .btn-copy-code {
+    background: rgba(157, 78, 221, 0.18);
+    border: 1px solid rgba(157, 78, 221, 0.45);
+    color: #e2e8f0;
+    padding: 0.2rem 0.6rem;
+    border-radius: 5px;
+    font-family: 'Consolas', 'Fira Code', monospace;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .btn-copy-code:hover {
+    border-color: var(--cyan-neon, #00f0ff);
+    color: var(--cyan-neon, #00f0ff);
+    background: rgba(0, 240, 255, 0.1);
+  }
+
+  .code-block-wrapper pre {
+    margin: 0 !important;
+    padding: 1rem 1.2rem !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow-x: auto;
+  }
+
+  .markdown-body pre code.hljs {
+    background: transparent !important;
+    padding: 0 !important;
+    font-family: 'Consolas', 'Fira Code', monospace;
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+
+  /* Código inline (ex: `mov rsp, stack_top`) */
+  .markdown-body :not(pre) > code {
+    font-family: 'Consolas', 'Fira Code', monospace;
+    background: rgba(157, 78, 221, 0.2);
+    color: var(--cyan-neon, #00f0ff);
+    padding: 0.15rem 0.45rem;
+    border-radius: 5px;
+    font-size: 0.88em;
+  }
+
   .post-actions-bar {
     display: flex;
     flex-wrap: wrap;
@@ -87,7 +163,7 @@
       background: #ffffff !important;
       color: #111111 !important;
     }
-    header, nav, footer, .no-print, .post-actions-bar, .admin-actions {
+    header, nav, footer, .no-print, .post-actions-bar, .admin-actions, .btn-copy-code {
       display: none !important;
     }
     .glass-card {
@@ -103,10 +179,21 @@
     .glass-card p, .glass-card li, .glass-card td, .glass-card th, .markdown-body {
       color: #1a1a1a !important;
     }
-    pre, code {
+    .code-block-wrapper {
+      background: #f4f4f5 !important;
+      border: 1px solid #d4d4d8 !important;
+      box-shadow: none !important;
+    }
+    .code-block-header {
+      background: #e4e4e7 !important;
+      border-bottom: 1px solid #d4d4d8 !important;
+    }
+    .code-lang-badge {
+      color: #111111 !important;
+    }
+    pre, code, .hljs, .hljs * {
       background: #f4f4f5 !important;
       color: #111111 !important;
-      border: 1px solid #d4d4d8 !important;
       white-space: pre-wrap !important;
       word-break: break-word !important;
     }
@@ -200,6 +287,9 @@
     </article>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/x86asm.min.js"></script>
+
 <script>
   (function () {
     const postUrl = window.location.href;
@@ -217,6 +307,51 @@
       const nativeBtn = document.getElementById("btn-native-share");
       if (nativeBtn) nativeBtn.style.display = "none";
     }
+
+    // Configura Highlight.js para Assembly NASM e C
+    if (window.hljs) {
+      hljs.registerAliases(["nasm", "asm"], { languageName: "x86asm" });
+      hljs.highlightAll();
+    }
+
+    // Envolve cada bloco <pre><code> com cabeçalho de linguagem e botão Copiar
+    document.querySelectorAll(".markdown-body pre").forEach((preEl) => {
+      const codeEl = preEl.querySelector("code");
+      if (!codeEl) return;
+
+      const langClass = Array.from(codeEl.classList).find((c) => c.startsWith("language-"));
+      const rawLang = langClass ? langClass.replace("language-", "") : "CÓDIGO";
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "code-block-wrapper";
+
+      const header = document.createElement("div");
+      header.className = "code-block-header";
+
+      const badge = document.createElement("span");
+      badge.className = "code-lang-badge";
+      badge.textContent = rawLang;
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn-copy-code";
+      copyBtn.textContent = "Copiar";
+      copyBtn.addEventListener("click", () => {
+        navigator.clipboard.writeText(codeEl.innerText).then(() => {
+          copyBtn.textContent = "Copiado!";
+          setTimeout(() => {
+            copyBtn.textContent = "Copiar";
+          }, 2000);
+        });
+      });
+
+      header.appendChild(badge);
+      header.appendChild(copyBtn);
+
+      preEl.parentNode.insertBefore(wrapper, preEl);
+      wrapper.appendChild(header);
+      wrapper.appendChild(preEl);
+    });
   })();
 
   function copyPostLink() {
