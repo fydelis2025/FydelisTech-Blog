@@ -1,10 +1,14 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 
 {% block title %}{{ 'Editar Artigo' if mode == 'edit' else 'Novo Artigo' }} // FydelisTechOS{% endblock %}
 
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
+{% endblock %}
+
 {% block content %}
 <style>
-    .editor-box { max-width: 880px; margin: 0 auto; }
+    .editor-box { max-width: 1120px; margin: 0 auto; }
     .form-group { margin-bottom: 1.3rem; }
     label.field-label { display: block; margin-bottom: 0.45rem; font-weight: 600; color: var(--cyan-neon); font-size: 0.92rem; }
     input[type="text"], select, textarea {
@@ -22,24 +26,26 @@
         border-color: var(--cyan-neon);
         box-shadow: 0 0 12px rgba(0, 240, 255, 0.2);
     }
-    textarea {
-        min-height: 330px;
-        font-family: 'Consolas', 'Fira Code', monospace;
-        line-height: 1.55;
-        resize: vertical;
-        border-radius: 0 0 8px 8px;
-    }
-    .toolbar {
+
+    /* Barra de ferramentas e abas de modo */
+    .editor-header-bar {
         display: flex;
+        justify-content: space-between;
+        align-items: center;
         flex-wrap: wrap;
-        gap: 0.4rem;
-        padding: 0.6rem;
-        background: rgba(9, 5, 18, 0.75);
+        gap: 0.5rem;
+        padding: 0.55rem 0.65rem;
+        background: rgba(9, 5, 18, 0.85);
         border: 1px solid rgba(157, 78, 221, 0.35);
         border-bottom: none;
         border-radius: 8px 8px 0 0;
     }
-    .toolbar button {
+    .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+    }
+    .toolbar button, .mode-tabs button {
         background: rgba(255, 255, 255, 0.05);
         color: #e2e8f0;
         border: 1px solid rgba(0, 240, 255, 0.25);
@@ -48,10 +54,124 @@
         font-size: 0.8rem;
         font-weight: 600;
         cursor: pointer;
+        transition: all 0.18s ease;
     }
-    .toolbar button:hover {
+    .toolbar button:hover, .mode-tabs button:hover {
         background: rgba(0, 240, 255, 0.16);
         color: var(--cyan-neon);
+    }
+    .mode-tabs {
+        display: flex;
+        gap: 0.35rem;
+    }
+    .mode-tabs button.active {
+        background: var(--purple-neon, #7c3aed);
+        border-color: var(--cyan-neon, #00f0ff);
+        color: #fff;
+    }
+
+    /* Área de edição e pré-visualização */
+    .workspace {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+    .workspace.split-view {
+        grid-template-columns: 1fr 1fr;
+    }
+    textarea#content {
+        min-height: 390px;
+        font-family: 'Consolas', 'Fira Code', monospace;
+        font-size: 0.94rem;
+        line-height: 1.55;
+        resize: vertical;
+        border-radius: 0 0 8px 8px;
+        tab-size: 4;
+    }
+    .workspace.split-view textarea#content {
+        border-radius: 0 0 0 8px;
+        border-right: 1px solid rgba(0, 240, 255, 0.25);
+    }
+
+    .preview-pane {
+        display: none;
+        min-height: 390px;
+        max-height: 620px;
+        overflow-y: auto;
+        padding: 1.1rem 1.25rem;
+        background: rgba(13, 8, 26, 0.92);
+        border: 1px solid rgba(157, 78, 221, 0.45);
+        border-radius: 0 0 8px 8px;
+        color: #e2e8f0;
+        line-height: 1.65;
+    }
+    .workspace.preview-only textarea#content { display: none; }
+    .workspace.preview-only .preview-pane { display: block; }
+    .workspace.split-view .preview-pane {
+        display: block;
+        border-left: none;
+        border-radius: 0 0 8px 0;
+    }
+
+    /* Estilos internos da pré-visualização */
+    .preview-pane h1, .preview-pane h2, .preview-pane h3, .preview-pane h4 {
+        color: #fff;
+        margin: 1rem 0 0.5rem;
+    }
+    .preview-pane p { margin-bottom: 0.85rem; }
+    .preview-pane ul, .preview-pane ol { padding-left: 1.4rem; margin-bottom: 0.85rem; }
+    .preview-pane blockquote {
+        border-left: 3px solid var(--cyan-neon, #00f0ff);
+        padding-left: 0.9rem;
+        color: var(--silver-muted);
+        margin: 0.85rem 0;
+    }
+    .preview-pane table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0;
+        font-size: 0.9rem;
+    }
+    .preview-pane th, .preview-pane td {
+        border: 1px solid rgba(157, 78, 221, 0.35);
+        padding: 0.5rem 0.75rem;
+    }
+    .preview-pane th {
+        background: rgba(0, 240, 255, 0.1);
+        color: var(--cyan-neon, #00f0ff);
+    }
+    .preview-pane img {
+        max-width: 100%;
+        border-radius: 8px;
+        border: 1px solid rgba(0, 240, 255, 0.25);
+    }
+    .preview-pane pre {
+        background: #0b0716 !important;
+        border: 1px solid rgba(0, 240, 255, 0.28);
+        border-radius: 8px;
+        padding: 0.9rem 1rem;
+        overflow-x: auto;
+        margin: 0.9rem 0;
+    }
+    .preview-pane pre code.hljs {
+        background: transparent !important;
+        padding: 0 !important;
+        font-family: 'Consolas', 'Fira Code', monospace;
+        font-size: 0.88rem;
+        line-height: 1.5;
+    }
+    .preview-pane :not(pre) > code {
+        font-family: 'Consolas', 'Fira Code', monospace;
+        background: rgba(157, 78, 221, 0.22);
+        color: var(--cyan-neon, #00f0ff);
+        padding: 0.12rem 0.4rem;
+        border-radius: 4px;
+        font-size: 0.88em;
+    }
+
+    @media (max-width: 820px) {
+        .workspace.split-view { grid-template-columns: 1fr; }
+        .workspace.split-view textarea#content { border-radius: 0; }
+        .workspace.split-view .preview-pane { border-left: 1px solid rgba(157, 78, 221, 0.45); border-radius: 0 0 8px 8px; }
     }
 </style>
 
@@ -95,19 +215,30 @@
 
             <div class="form-group">
                 <label class="field-label" for="content">Conteúdo em Markdown *</label>
-                <div class="toolbar">
-                    <button type="button" onclick="wrapText('**', '**')"><b>B</b> Negrito</button>
-                    <button type="button" onclick="wrapText('*', '*')"><i>I</i> Itálico</button>
-                    <button type="button" onclick="wrapText('***', '***')"><b><i>BI</i></b> Negrito + Itálico</button>
-                    <button type="button" onclick="insertTemplate('h3')">H3</button>
-                    <button type="button" onclick="insertTemplate('left')">⬅ Esquerda</button>
-                    <button type="button" onclick="insertTemplate('center')">↔ Centro</button>
-                    <button type="button" onclick="insertTemplate('right')">➡ Direita</button>
-                    <button type="button" onclick="insertTemplate('image')">🖼 Imagem</button>
-                    <button type="button" onclick="insertTemplate('table')">📊 Tabela</button>
-                    <button type="button" onclick="insertTemplate('code')">{ } Código</button>
+                <div class="editor-header-bar">
+                    <div class="toolbar">
+                        <button type="button" onclick="wrapText('**', '**')"><b>B</b> Negrito</button>
+                        <button type="button" onclick="wrapText('*', '*')"><i>I</i> Itálico</button>
+                        <button type="button" onclick="wrapText('`', '`')">`Inline`</button>
+                        <button type="button" onclick="insertTemplate('h3')">H3</button>
+                        <button type="button" onclick="insertTemplate('center')">↔ Centro</button>
+                        <button type="button" onclick="insertTemplate('image')">🖼 Imagem</button>
+                        <button type="button" onclick="insertTemplate('table')">📊 Tabela</button>
+                        <button type="button" onclick="insertTemplate('nasm')">{ } NASM</button>
+                        <button type="button" onclick="insertTemplate('c')">{ } C</button>
+                    </div>
+
+                    <div class="mode-tabs">
+                        <button type="button" id="tab-write" class="active" onclick="setEditorMode('write')">✍️ Escrever</button>
+                        <button type="button" id="tab-split" onclick="setEditorMode('split')">◫ Lado a Lado</button>
+                        <button type="button" id="tab-preview" onclick="setEditorMode('preview')">👁️ Preview</button>
+                    </div>
                 </div>
-                <textarea id="content" name="content" required placeholder="Escreva em Markdown: **negrito**, *itálico*, tabelas, ![alt](url) e blocos de código ```...```">{{ post.content if post else '' }}</textarea>
+
+                <div id="workspace" class="workspace">
+                    <textarea id="content" name="content" required placeholder="Escreva em Markdown: **negrito**, *itálico*, tabelas, ![alt](url) e blocos ```nasm ou ```c">{{ post.content if post else '' }}</textarea>
+                    <div id="preview-pane" class="preview-pane"></div>
+                </div>
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 1rem;">
@@ -119,19 +250,65 @@
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/x86asm.min.js"></script>
+
 <script>
 const TEMPLATES = {
     h3: "\n### Subtítulo\n",
-    left: '\n<div style="text-align: left;">\nTexto à esquerda\n</div>\n',
     center: '\n<div style="text-align: center;">\nTexto centralizado\n</div>\n',
-    right: '\n<div style="text-align: right;">\nTexto à direita\n</div>\n',
     image: "\n![Descrição da imagem](https://URL_DA_IMAGEM)\n",
     table: "\n| Coluna 1 | Coluna 2 | Coluna 3 |\n| :--- | :---: | ---: |\n| Dado A | Dado B | Dado C |\n",
-    code: "\n```nasm\n; Código Assembly / C\n```\n"
+    nasm: "\n```nasm\nsection .text\n    mov rax, 1\n```\n",
+    c: "\n```c\n#include <stdint.h>\n\nvoid kernel_main(void) {\n    \n}\n```\n"
 };
 
+const textarea = document.getElementById('content');
+const previewPane = document.getElementById('preview-pane');
+const workspace = document.getElementById('workspace');
+
+// Registra aliases NASM / ASM no Highlight.js
+if (window.hljs) {
+    hljs.registerAliases(['nasm', 'asm'], { languageName: 'x86asm' });
+}
+
+if (window.marked) {
+    marked.setOptions({ breaks: true, gfm: true });
+}
+
+function renderPreview() {
+    if (!workspace.classList.contains('preview-only') && !workspace.classList.contains('split-view')) {
+        return;
+    }
+    const raw = textarea.value || '*Nenhum conteúdo digitado ainda...*';
+    previewPane.innerHTML = window.marked ? marked.parse(raw) : raw;
+
+    if (window.hljs) {
+        previewPane.querySelectorAll('pre code').forEach((block) => {
+            hljs.highlightElement(block);
+        });
+    }
+}
+
+function setEditorMode(mode) {
+    workspace.classList.remove('preview-only', 'split-view');
+    document.querySelectorAll('.mode-tabs button').forEach((b) => b.classList.remove('active'));
+
+    if (mode === 'preview') {
+        workspace.classList.add('preview-only');
+        document.getElementById('tab-preview').classList.add('active');
+        renderPreview();
+    } else if (mode === 'split') {
+        workspace.classList.add('split-view');
+        document.getElementById('tab-split').classList.add('active');
+        renderPreview();
+    } else {
+        document.getElementById('tab-write').classList.add('active');
+    }
+}
+
 function insertTemplate(key) {
-    const textarea = document.getElementById('content');
     const snippet = TEMPLATES[key] || "";
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
@@ -139,10 +316,10 @@ function insertTemplate(key) {
     textarea.focus();
     const cursorPos = start + snippet.length;
     textarea.setSelectionRange(cursorPos, cursorPos);
+    renderPreview();
 }
 
 function wrapText(prefix, suffix) {
-    const textarea = document.getElementById('content');
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const selected = textarea.value.substring(start, end) || 'texto';
@@ -151,6 +328,21 @@ function wrapText(prefix, suffix) {
     textarea.focus();
     const cursorPos = start + inserted.length;
     textarea.setSelectionRange(cursorPos, cursorPos);
+    renderPreview();
 }
+
+// Permite usar TAB para indentar código Assembly/C dentro do textarea
+textarea.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = this.selectionStart;
+        const end = this.selectionEnd;
+        this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
+        this.selectionStart = this.selectionEnd = start + 4;
+        renderPreview();
+    }
+});
+
+textarea.addEventListener('input', renderPreview);
 </script>
 {% endblock %}
