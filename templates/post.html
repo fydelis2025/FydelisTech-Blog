@@ -30,12 +30,105 @@
   "mainEntityOfPage": {{ request.base_url | tojson }}
 }
 </script>
+
+<style>
+  .post-actions-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(0, 240, 255, 0.2);
+  }
+  .share-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .btn-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    border-radius: 6px;
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    background: rgba(15, 23, 42, 0.7);
+    color: #e2e8f0;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .btn-action:hover {
+    border-color: var(--cyan-neon, #00f0ff);
+    color: var(--cyan-neon, #00f0ff);
+    background: rgba(0, 240, 255, 0.1);
+  }
+  .btn-print {
+    border-color: rgba(157, 78, 221, 0.5);
+    color: #d8b4fe;
+  }
+  .btn-print:hover {
+    border-color: #c084fc;
+    color: #fff;
+    background: rgba(157, 78, 221, 0.2);
+  }
+  .print-only-footer {
+    display: none;
+  }
+
+  /* Estilização limpa ao imprimir ou salvar em PDF */
+  @media print {
+    body {
+      background: #ffffff !important;
+      color: #111111 !important;
+    }
+    header, nav, footer, .no-print, .post-actions-bar, .admin-actions {
+      display: none !important;
+    }
+    .glass-card {
+      background: #ffffff !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      color: #111111 !important;
+    }
+    .glass-card h1, .glass-card h2, .glass-card h3, .glass-card h4 {
+      color: #000000 !important;
+    }
+    .glass-card p, .glass-card li, .glass-card td, .glass-card th, .markdown-body {
+      color: #1a1a1a !important;
+    }
+    pre, code {
+      background: #f4f4f5 !important;
+      color: #111111 !important;
+      border: 1px solid #d4d4d8 !important;
+      white-space: pre-wrap !important;
+      word-break: break-word !important;
+    }
+    .print-only-footer {
+      display: block !important;
+      margin-top: 2rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid #cccccc;
+      font-size: 0.8rem;
+      color: #555555 !important;
+    }
+  }
+</style>
 {% endblock %}
 
 {% block content %}
 <div style="max-width: 860px; margin: 0 auto;">
-    <div style="margin-bottom: 1rem;">
+    <div class="no-print" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
         <a href="{{ url_for('index') }}" class="btn btn-outline">← Voltar para o Feed</a>
+        <button type="button" onclick="window.print()" class="btn-action btn-print" title="Imprimir ou Salvar como PDF">
+            🖨️ Imprimir / PDF
+        </button>
     </div>
 
     <article class="glass-card">
@@ -69,8 +162,34 @@
             </div>
         {% endif %}
 
+        <!-- Barra de Impressão e Compartilhamento -->
+        <div class="post-actions-bar no-print">
+            <div class="share-group">
+                <span style="font-size: 0.85rem; color: var(--silver-muted); margin-right: 0.25rem;">Compartilhar:</span>
+                <button type="button" id="btn-native-share" class="btn-action" onclick="sharePost()">
+                    🔗 Compartilhar
+                </button>
+                <button type="button" id="btn-copy-link" class="btn-action" onclick="copyPostLink()">
+                    📋 Copiar Link
+                </button>
+                <a id="share-whatsapp" class="btn-action" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                <a id="share-x" class="btn-action" target="_blank" rel="noopener noreferrer">X</a>
+                <a id="share-linkedin" class="btn-action" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+                <a id="share-reddit" class="btn-action" target="_blank" rel="noopener noreferrer">Reddit</a>
+            </div>
+
+            <button type="button" onclick="window.print()" class="btn-action btn-print">
+                🖨️ Imprimir / Salvar PDF
+            </button>
+        </div>
+
+        <!-- Rodapé visível apenas na impressão / PDF -->
+        <div class="print-only-footer">
+            FydelisTechOS — {{ post.title }} | Autor: Adiel Fontes | URL: {{ request.base_url }}
+        </div>
+
         {% if session.get('logged_in') %}
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2.4rem; padding-top: 1.4rem; border-top: 1px solid rgba(157, 78, 221, 0.3); flex-wrap: wrap; gap: 1rem;">
+            <div class="admin-actions no-print" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.8rem; padding-top: 1.4rem; border-top: 1px solid rgba(157, 78, 221, 0.3); flex-wrap: wrap; gap: 1rem;">
                 <a href="{{ url_for('edit_post', post_id=post.id) }}" class="btn btn-outline">Editar Publicação</a>
 
                 <form method="POST" action="{{ url_for('delete_post', post_id=post.id) }}" onsubmit="return confirm('Deseja realmente excluir este artigo?');">
@@ -80,4 +199,49 @@
         {% endif %}
     </article>
 </div>
+
+<script>
+  (function () {
+    const postUrl = window.location.href;
+    const postTitle = {{ post.title | tojson }};
+    const encodedUrl = encodeURIComponent(postUrl);
+    const encodedTitle = encodeURIComponent(postTitle + " // FydelisTechOS");
+
+    document.getElementById("share-whatsapp").href = `https://api.whatsapp.com/send?text=${encodedTitle}%20${encodedUrl}`;
+    document.getElementById("share-x").href = `https://twitter.com/intent/tweet?text=${encodedTitle}&url=${encodedUrl}`;
+    document.getElementById("share-linkedin").href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`;
+    document.getElementById("share-reddit").href = `https://www.reddit.com/submit?url=${encodedUrl}&title=${encodedTitle}`;
+
+    // Esconde o botão nativo se o navegador desktop não suportar Web Share API
+    if (!navigator.share) {
+      const nativeBtn = document.getElementById("btn-native-share");
+      if (nativeBtn) nativeBtn.style.display = "none";
+    }
+  })();
+
+  function copyPostLink() {
+    const btn = document.getElementById("btn-copy-link");
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      const original = btn.innerHTML;
+      btn.innerHTML = "✅ Link copiado!";
+      setTimeout(() => { btn.innerHTML = original; }, 2200);
+    });
+  }
+
+  async function sharePost() {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: {{ post.title | tojson }},
+          text: {{ clean_desc | tojson }},
+          url: window.location.href
+        });
+      } catch (err) {
+        // Usuário cancelou o diálogo
+      }
+    } else {
+      copyPostLink();
+    }
+  }
+</script>
 {% endblock %}
