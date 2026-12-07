@@ -4,6 +4,7 @@ import os
 import re
 import secrets
 import sqlite3
+import uuid
 from datetime import datetime
 from functools import wraps
 from flask import (
@@ -15,8 +16,10 @@ from flask import (
     url_for,
     flash,
     session,
+    jsonify,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
 import markdown
 import bleach
 
@@ -29,12 +32,23 @@ except ImportError:
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # Limite de 8 MB por upload
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 DB_PATH = os.environ.get("DB_PATH", "fydelistech.db")
 
 ALLOW_REGISTER = os.environ.get("ALLOW_REGISTER", "true").strip().lower() in ("1", "true", "yes")
 REGISTER_TOKEN = os.environ.get("REGISTER_TOKEN", "").strip()
+
+# Configuração de Upload de Imagens
+UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
+ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+
+def allowed_image_file(filename: str) -> bool:
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_IMAGE_EXTENSIONS
+
 
 ALLOWED_TAGS = list(bleach.sanitizer.ALLOWED_TAGS) + [
     "p",
@@ -62,6 +76,7 @@ ALLOWED_TAGS = list(bleach.sanitizer.ALLOWED_TAGS) + [
     "strong",
     "em",
     "del",
+    "input",
 ]
 
 ALLOWED_ATTRIBUTES = {
@@ -74,6 +89,7 @@ ALLOWED_ATTRIBUTES = {
     "code": ["class"],
     "pre": ["class"],
     "a": ["href", "title", "target", "rel"],
+    "input": ["type", "checked", "disabled"],
 }
 
 ALLOWED_PROTOCOLS = ["http", "https", "data"]
@@ -232,6 +248,9 @@ def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if not session.get("logged_in"):
+            # Se for requisição AJAX/JSON (ex: upload de imagem), retorna 401 em JSON
+            if request.accept_mimetypes.best == "application/json" or request.path == "/upload-image":
+                return jsonify({"error": "Sessão expirada. Faça login novamente."}), 401
             flash("Faça login para acessar o editor de publicações.", "error")
             return redirect(url_for("login", next=request.path))
         return f(*args, **kwargs)
@@ -250,6 +269,7 @@ def robots_txt():
         "Disallow: /novo\n"
         "Disallow: /editar/\n"
         "Disallow: /excluir/\n"
+        "Disallow: /upload-image\n"
         f"Sitemap: {base_url}/sitemap.xml\n"
     )
     return Response(content, mimetype="text/plain")
@@ -436,6 +456,30 @@ def view_post(post_id):
     return render_template("post.html", post=post)
 
 
+@app.route("/upload-image", methods=["POST"])
+@login_required
+def upload_image():
+    if "image" not in request.files:
+        return jsonify({"error": "Nenhum arquivo enviado."}), 400
+
+    file = request.files["image"]
+    if not file or file.filename == "":
+        return jsonify({"error": "Arquivo vazio."}), 400
+
+    if not allowed_image_file(file.filename):
+        return jsonify({"error": "Formato não suportado. Use PNG, JPG, GIF ou WEBP."}), 400
+
+    safe_name = secure_filename(file.filename)
+    ext = safe_name.rsplit(".", 1)[1].lower()
+    unique_filename = f"{uuid.uuid4().hex[:12]}.{ext}"
+    save_path = os.path.join(UPLOAD_FOLDER, unique_filename)
+    file.save(save_path)
+
+    # _external=True gera a URL completa (http/https), compatível com o filtro first_image
+    image_url = url_for("static", filename=f"uploads/{unique_filename}", _external=True)
+    return jsonify({"url": image_url}), 200
+
+
 @app.route("/novo", methods=["GET", "POST"])
 @login_required
 def create_post():
@@ -520,8 +564,22 @@ def delete_post(post_id):
 
 @app.template_filter("render_markdown")
 def render_markdown(text):
-    html_output = markdown.markdown(
+    # Converte checklists Markdown (- [ ] e - [x]) antes do parser
+    processed = re.sub(
+        r"^(\s*[-*+]\s)\[ \]\s+",
+        r'\1<input type="checkbox" disabled> ',
         text or "",
+        flags=re.MULTILINE,
+    )
+    processed = re.sub(
+        r"^(\s*[-*+]\s)\[[xX]\]\s+",
+        r'\1<input type="checkbox" checked disabled> ',
+        processed,
+        flags=re.MULTILINE,
+    )
+
+    html_output = markdown.markdown(
+        processed,
         extensions=["fenced_code", "tables", "nl2br", "sane_lists"],
     )
     clean_html = bleach.clean(
@@ -538,10 +596,10 @@ def render_markdown(text):
 def first_image(text):
     if not text:
         return ""
-    md_match = re.search(r"!\[[^\]]*\]\((https?://[^\s\)]+)\)", text)
+    md_match = re.search(r"!\[[^\]]*\]\(((?:https?://|/)[^\s\)]+)\)", text)
     if md_match:
         return md_match.group(1)
-    html_match = re.search(r'<img[^>]+src=["\'](https?://[^"\']+)["\']', text, flags=re.IGNORECASE)
+    html_match = re.search(r'<img[^>]+src=["\']((?:https?://|/)[^"\']+)["\']', text, flags=re.IGNORECASE)
     if html_match:
         return html_match.group(1)
     return ""
@@ -553,6 +611,7 @@ def clean_excerpt(text, limit=140):
         return ""
     cleaned = re.sub(r"!\[[^\]]*\]\([^\)]*\)", "", text)
     cleaned = re.sub(r"```.*?```", "", cleaned, flags=re.DOTALL)
+    cleaned = re.sub(r"\$\$.*?\$\$", "", cleaned, flags=re.DOTALL)
     cleaned = re.sub(r"[#>*`]+", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     if len(cleaned) <= limit:
