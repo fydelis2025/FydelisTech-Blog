@@ -3,9 +3,6 @@ primary_region = 'iad'
 
 [build]
 
-[env]
-  UPLOAD_DIR = '/data/uploads'
-
 [http_service]
   internal_port = 8080
   force_https = true
@@ -13,10 +10,6 @@ primary_region = 'iad'
   auto_start_machines = true
   min_machines_running = 0
   processes = ['app']
-
-[[mounts]]
-  source = 'fydelistech_data'
-  destination = '/data'
 
 [[vm]]
   memory = '256mb'
