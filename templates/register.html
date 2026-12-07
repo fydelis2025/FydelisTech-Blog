@@ -4,51 +4,213 @@
 {% block meta_robots %}noindex, nofollow{% endblock %}
 
 {% block content %}
-<div style="max-width: 460px; margin: 2rem auto;">
+<style>
+    .register-box {
+        max-width: 460px;
+        margin: 2.2rem auto;
+    }
+    .reg-field {
+        margin-bottom: 1.15rem;
+    }
+    .reg-field label {
+        display: block;
+        margin-bottom: 0.4rem;
+        color: var(--cyan-neon);
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+    .reg-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+    .reg-input {
+        width: 100%;
+        padding: 0.72rem 0.95rem;
+        border-radius: 8px;
+        background: rgba(9, 5, 18, 0.88);
+        border: 1px solid rgba(157, 78, 221, 0.45);
+        color: #fff;
+        font-family: inherit;
+        font-size: 0.95rem;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .reg-input:focus {
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 12px rgba(0, 240, 255, 0.22);
+    }
+    .toggle-pass-btn {
+        position: absolute;
+        right: 0.65rem;
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 1rem;
+        padding: 0.25rem 0.4rem;
+        border-radius: 4px;
+        transition: color 0.15s ease;
+    }
+    .toggle-pass-btn:hover {
+        color: var(--cyan-neon);
+    }
+    .field-hint {
+        display: none;
+        margin-top: 0.35rem;
+        font-size: 0.78rem;
+    }
+    .field-hint.warn { color: #fbbf24; display: block; }
+    .field-hint.err { color: #fb7185; display: block; }
+    .field-hint.ok { color: #34d399; display: block; }
+</style>
+
+<div class="register-box">
     <div class="glass-card">
-        <h2 style="color: #fff; margin-bottom: 0.4rem;">Cadastrar Acesso ao Editor</h2>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem;">
+            <h2 style="color: #fff; margin: 0;">Cadastrar Acesso</h2>
+            <span style="font-size: 0.75rem; color: var(--cyan-neon); border: 1px solid rgba(0,240,255,0.3); padding: 0.15rem 0.5rem; border-radius: 999px;">
+                🔐 Hash + Salt
+            </span>
+        </div>
+
         <p style="color: var(--silver-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
             Crie sua conta para publicar e editar artigos. A senha é armazenada criptografada no banco.
         </p>
 
-        <form method="POST">
+        <form method="POST" id="register-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {% if token %}
                 <input type="hidden" name="token" value="{{ token }}">
             {% endif %}
 
-            <div style="margin-bottom: 1.1rem;">
-                <label style="display:block; margin-bottom:0.4rem; color: var(--cyan-neon); font-weight:600; font-size:0.9rem;">Usuário *</label>
-                <input type="text" name="username" required autofocus
-                       style="width:100%; padding:0.7rem 0.9rem; border-radius:8px; background:rgba(9,5,18,0.85); border:1px solid rgba(157,78,221,0.45); color:#fff;">
+            <div class="reg-field">
+                <label for="username">Usuário *</label>
+                <input type="text"
+                       id="username"
+                       name="username"
+                       class="reg-input"
+                       minlength="3"
+                       autocomplete="username"
+                       required
+                       autofocus>
             </div>
 
-            <div style="margin-bottom: 1.1rem;">
-                <label style="display:block; margin-bottom:0.4rem; color: var(--cyan-neon); font-weight:600; font-size:0.9rem;">Algoritmo de Criptografia da Senha</label>
-                <select name="cipher_method"
-                        style="width:100%; padding:0.7rem 0.9rem; border-radius:8px; background:rgba(9,5,18,0.85); border:1px solid rgba(157,78,221,0.45); color:#fff;">
+            <div class="reg-field">
+                <label for="cipher_method">Algoritmo de Criptografia da Senha</label>
+                <select id="cipher_method" name="cipher_method" class="reg-input">
                     <option value="scrypt" selected>scrypt (Recomendado - Hash + Salt)</option>
                     <option value="pbkdf2">PBKDF2-SHA256 (Hash + Salt)</option>
                 </select>
             </div>
 
-            <div style="margin-bottom: 1.1rem;">
-                <label style="display:block; margin-bottom:0.4rem; color: var(--cyan-neon); font-weight:600; font-size:0.9rem;">Senha *</label>
-                <input type="password" name="password" required minlength="6"
-                       style="width:100%; padding:0.7rem 0.9rem; border-radius:8px; background:rgba(9,5,18,0.85); border:1px solid rgba(157,78,221,0.45); color:#fff;">
+            <div class="reg-field">
+                <label for="password">Senha *</label>
+                <div class="reg-input-wrap">
+                    <input type="password"
+                           id="password"
+                           name="password"
+                           class="reg-input"
+                           style="padding-right: 2.6rem;"
+                           minlength="6"
+                           autocomplete="new-password"
+                           required>
+                    <button type="button"
+                            class="toggle-pass-btn"
+                            onclick="toggleFieldVisibility('password', this)"
+                            title="Mostrar ou ocultar senha"
+                            aria-label="Mostrar ou ocultar senha">👁️</button>
+                </div>
+                <span id="caps-hint" class="field-hint">⚠️ Caps Lock ativado</span>
             </div>
 
-            <div style="margin-bottom: 1.4rem;">
-                <label style="display:block; margin-bottom:0.4rem; color: var(--cyan-neon); font-weight:600; font-size:0.9rem;">Confirmar Senha *</label>
-                <input type="password" name="password_confirm" required minlength="6"
-                       style="width:100%; padding:0.7rem 0.9rem; border-radius:8px; background:rgba(9,5,18,0.85); border:1px solid rgba(157,78,221,0.45); color:#fff;">
+            <div class="reg-field" style="margin-bottom: 1.5rem;">
+                <label for="password_confirm">Confirmar Senha *</label>
+                <div class="reg-input-wrap">
+                    <input type="password"
+                           id="password_confirm"
+                           name="password_confirm"
+                           class="reg-input"
+                           style="padding-right: 2.6rem;"
+                           minlength="6"
+                           autocomplete="new-password"
+                           required>
+                    <button type="button"
+                            class="toggle-pass-btn"
+                            onclick="toggleFieldVisibility('password_confirm', this)"
+                            title="Mostrar ou ocultar confirmação"
+                            aria-label="Mostrar ou ocultar confirmação">👁️</button>
+                </div>
+                <span id="match-hint" class="field-hint"></span>
             </div>
 
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">Criar Conta Criptografada</button>
+            <button type="submit" id="register-submit" class="btn btn-primary" style="width: 100%; justify-content: center;">
+                Criar Conta Criptografada
+            </button>
         </form>
 
         <div style="margin-top: 1.2rem; text-align: center;">
-            <a href="{{ url_for('login') }}" style="color: var(--cyan-neon); font-size: 0.88rem; text-decoration: none;">Já tem conta? Fazer login &rarr;</a>
+            <a href="{{ url_for('login') }}" style="color: var(--cyan-neon); font-size: 0.88rem; text-decoration: none;">
+                Já tem conta? Fazer login &rarr;
+            </a>
         </div>
     </div>
 </div>
+
+<script>
+const passEl = document.getElementById('password');
+const confirmEl = document.getElementById('password_confirm');
+const matchHint = document.getElementById('match-hint');
+const capsHint = document.getElementById('caps-hint');
+const regForm = document.getElementById('register-form');
+const submitBtn = document.getElementById('register-submit');
+
+function toggleFieldVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    const isPassword = input.type === 'password';
+    input.type = isPassword ? 'text' : 'password';
+    btn.textContent = isPassword ? '🙈' : '👁️';
+    input.focus();
+}
+
+function checkPasswordMatch() {
+    if (!confirmEl.value) {
+        matchHint.className = 'field-hint';
+        matchHint.textContent = '';
+        return true;
+    }
+    if (passEl.value === confirmEl.value) {
+        matchHint.className = 'field-hint ok';
+        matchHint.textContent = '✅ As senhas conferem';
+        return true;
+    } else {
+        matchHint.className = 'field-hint err';
+        matchHint.textContent = '❌ As senhas não conferem';
+        return false;
+    }
+}
+
+passEl.addEventListener('input', checkPasswordMatch);
+confirmEl.addEventListener('input', checkPasswordMatch);
+
+[passEl, confirmEl].forEach((el) => {
+    el.addEventListener('keyup', (e) => {
+        if (e.getModifierState && e.getModifierState('CapsLock')) {
+            capsHint.className = 'field-hint warn';
+        } else {
+            capsHint.className = 'field-hint';
+        }
+    });
+});
+
+regForm.addEventListener('submit', (e) => {
+    if (!checkPasswordMatch()) {
+        e.preventDefault();
+        confirmEl.focus();
+        return;
+    }
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Criando conta...';
+});
+</script>
 {% endblock %}
