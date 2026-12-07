@@ -238,6 +238,7 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 0.5rem;
         font-size: 0.78rem;
         margin-bottom: 0.75rem;
     }
@@ -313,6 +314,13 @@
         background: rgba(157, 78, 221, 0.18);
         padding: 0.15rem 0.5rem;
         border-radius: 4px;
+        text-decoration: none;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tag:hover {
+        background: rgba(0, 240, 255, 0.18);
+        color: var(--cyan-neon);
     }
 
     /* Paginação */
@@ -407,7 +415,11 @@
         <h1>Base de Conhecimento // FydelisTechOS</h1>
         <p>Artigos técnicos, arquitetura bare-metal, Assembly x86_64, drivers nativos, dicas de desenvolvimento e notas de lançamento.</p>
     </div>
-    <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Escrever Publicação</a>
+    {% if session.get('logged_in') %}
+        <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Escrever Publicação</a>
+    {% else %}
+        <a href="https://github.com/fydelis2025/FydelisTechOS-V4" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Código-Fonte no GitHub &nearr;</a>
+    {% endif %}
 </section>
 
 <section class="sys-strip">
@@ -495,11 +507,13 @@
     <div class="posts-grid">
         {% for post in posts %}
             {% set thumb = post.content | first_image %}
+            {% set word_count = post.content.split() | length %}
+            {% set read_minutes = ((word_count / 200) | round(0, 'ceil') | int) if word_count > 200 else 1 %}
             <article class="glass-card post-card">
                 <div>
                     <div class="post-meta">
                         <span class="badge-cat">{{ post.category }}</span>
-                        <span style="color: var(--silver-muted);">{{ post.created_at }}</span>
+                        <span style="color: var(--silver-muted);">{{ post.created_at }} · ~{{ read_minutes }} min</span>
                     </div>
 
                     <a href="{{ url_for('view_post', post_id=post.id) }}" class="post-title" title="{{ post.title }}">{{ post.title }}</a>
@@ -520,7 +534,7 @@
                         <div class="tags-list">
                             {% for tag in post.tags.split(',') %}
                                 {% if tag.strip() %}
-                                    <span class="tag">#{{ tag.strip() }}</span>
+                                    <a href="{{ url_for('index', q=tag.strip()) }}" class="tag">#{{ tag.strip() }}</a>
                                 {% endif %}
                             {% endfor %}
                         </div>
@@ -574,7 +588,9 @@
         {% else %}
             <h3>Nenhuma publicação encontrada</h3>
             <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Crie seu primeiro artigo técnico sobre o FydelisTechOS.</p>
-            <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Criar Publicação</a>
+            {% if session.get('logged_in') %}
+                <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Criar Publicação</a>
+            {% endif %}
         {% endif %}
     </div>
 {% endif %}
@@ -587,8 +603,8 @@
         </p>
     </div>
     <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-        <a href="https://github.com/fydelis2025" target="_blank" class="btn btn-outline">GitHub (fydelis2025) &nearr;</a>
-        <a href="https://fydelistech.blogspot.com/" target="_blank" class="btn btn-outline">Blogger &nearr;</a>
+        <a href="https://github.com/fydelis2025" target="_blank" rel="noopener noreferrer" class="btn btn-outline">GitHub (fydelis2025) &nearr;</a>
+        <a href="https://fydelistech.blogspot.com/" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Blogger &nearr;</a>
     </div>
 </section>
 {% endblock %}
