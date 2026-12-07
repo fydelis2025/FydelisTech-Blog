@@ -12,8 +12,7 @@
     <meta name="robots" content="{% block meta_robots %}index, follow{% endblock %}">
     <meta name="theme-color" content="#090512">
     <link rel="canonical" href="{{ request.base_url }}">
-    <link rel="icon" href="/static/logo.jpg" type="image/png">
-
+    <link rel="icon" href="{{ url_for('static', filename='logo.jpg') }}" type="image/jpeg">
 
     <!-- Open Graph / Redes Sociais (WhatsApp, LinkedIn, Facebook) -->
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
@@ -21,12 +20,14 @@
     <meta property="og:locale" content="pt_BR">
     <meta property="og:title" content="{% block og_title %}FydelisTechOS // Sistema Operacional Bare-Metal x86_64{% endblock %}">
     <meta property="og:description" content="{% block og_description %}Artigos técnicos, arquitetura bare-metal em Assembly x86_64 e C, drivers nativos e segurança no FydelisTechOS.{% endblock %}">
+    <meta property="og:image" content="{% block og_image %}{{ url_for('static', filename='logo.jpg', _external=True) }}{% endblock %}">
     <meta property="og:url" content="{{ request.base_url }}">
 
     <!-- Twitter / X Cards -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{% block twitter_title %}FydelisTechOS // DevLog &amp; Artigos{% endblock %}">
     <meta name="twitter:description" content="{% block twitter_description %}Documentação e artigos técnicos sobre o sistema operacional bare-metal FydelisTechOS.{% endblock %}">
+    <meta name="twitter:image" content="{% block twitter_image %}{{ url_for('static', filename='logo.jpg', _external=True) }}{% endblock %}">
     <meta name="google-site-verification" content="tOIYwwWUfHaahXz4LqQOGkHVVQNJrRjiGdwqyikNfHc" />
 
     {% block extra_head %}{% endblock %}
@@ -317,10 +318,11 @@
             </a>
             <nav class="nav-links">
                 <a href="{{ url_for('index') }}" class="btn btn-outline">Publicações</a>
-                <a href="https://fydelistech.blogspot.com/" target="_blank" class="btn btn-outline">Blog Original ↗</a>
+                <a href="https://fydelistech.blogspot.com/" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Blog Original ↗</a>
                 {% if session.get('logged_in') %}
                     <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Novo Artigo</a>
                     <form method="POST" action="{{ url_for('logout') }}" style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-danger">Sair ({{ session.get('username') }})</button>
                     </form>
                 {% else %}
@@ -346,11 +348,12 @@
         FydelisTechOS Publishing Engine • Arquitetura <span>x86_64</span> &amp; Ecossistema <span>FydelisTech</span>
     </footer>
 
-    <script async src="https://www.googletagmanager.com/gtm.js?id=G-7D8K81W2TR"></script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-7D8K81W2TR"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
+      gtag('config', 'G-7D8K81W2TR');
     </script>
 </body>
 </html>
