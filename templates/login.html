@@ -4,36 +4,148 @@
 {% block meta_robots %}noindex, nofollow{% endblock %}
 
 {% block content %}
-<div style="max-width: 440px; margin: 2rem auto;">
+<style>
+    .login-box {
+        max-width: 440px;
+        margin: 2.5rem auto;
+    }
+    .login-field {
+        margin-bottom: 1.2rem;
+    }
+    .login-field label {
+        display: block;
+        margin-bottom: 0.42rem;
+        color: var(--cyan-neon);
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+    .login-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+    .login-input {
+        width: 100%;
+        padding: 0.75rem 0.95rem;
+        border-radius: 8px;
+        background: rgba(9, 5, 18, 0.88);
+        border: 1px solid rgba(157, 78, 221, 0.45);
+        color: #fff;
+        font-family: inherit;
+        font-size: 0.96rem;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .login-input:focus {
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 12px rgba(0, 240, 255, 0.22);
+    }
+    .toggle-pass-btn {
+        position: absolute;
+        right: 0.65rem;
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 1rem;
+        padding: 0.25rem 0.4rem;
+        border-radius: 4px;
+        transition: color 0.15s ease;
+    }
+    .toggle-pass-btn:hover {
+        color: var(--cyan-neon);
+    }
+    .caps-warning {
+        display: none;
+        margin-top: 0.4rem;
+        font-size: 0.78rem;
+        color: #fbbf24;
+    }
+</style>
+
+<div class="login-box">
     <div class="glass-card">
-        <h2 style="color: #fff; margin-bottom: 0.4rem;">Acesso ao Editor</h2>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem;">
+            <h2 style="color: #fff; margin: 0;">Acesso ao Editor</h2>
+            <span style="font-size: 0.75rem; color: var(--cyan-neon); border: 1px solid rgba(0,240,255,0.3); padding: 0.15rem 0.5rem; border-radius: 999px;">
+                🔒 Admin
+            </span>
+        </div>
+
         <p style="color: var(--silver-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
             Autentique-se para criar, editar ou remover publicações.
         </p>
 
-        <form method="POST" action="{{ url_for('login', next=request.args.get('next')) }}">
-            <div style="margin-bottom: 1.1rem;">
-                <label style="display:block; margin-bottom:0.4rem; color: var(--cyan-neon); font-weight:600; font-size:0.9rem;">Usuário</label>
-                <input type="text" name="username" required autofocus
-                       style="width:100%; padding:0.7rem 0.9rem; border-radius:8px; background:rgba(9,5,18,0.85); border:1px solid rgba(157,78,221,0.45); color:#fff;">
+        <form method="POST" action="{{ url_for('login', next=request.args.get('next')) }}" id="login-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="login-field">
+                <label for="username">Usuário</label>
+                <input type="text"
+                       id="username"
+                       name="username"
+                       class="login-input"
+                       autocomplete="username"
+                       required
+                       autofocus>
             </div>
 
-            <div style="margin-bottom: 1.4rem;">
-                <label style="display:block; margin-bottom:0.4rem; color: var(--cyan-neon); font-weight:600; font-size:0.9rem;">Senha</label>
-                <input type="password" name="password" required
-                       style="width:100%; padding:0.7rem 0.9rem; border-radius:8px; background:rgba(9,5,18,0.85); border:1px solid rgba(157,78,221,0.45); color:#fff;">
+            <div class="login-field" style="margin-bottom: 1.5rem;">
+                <label for="password">Senha</label>
+                <div class="login-input-wrap">
+                    <input type="password"
+                           id="password"
+                           name="password"
+                           class="login-input"
+                           style="padding-right: 2.6rem;"
+                           autocomplete="current-password"
+                           required>
+                    <button type="button"
+                            class="toggle-pass-btn"
+                            id="toggle-pass"
+                            title="Mostrar ou ocultar senha"
+                            aria-label="Mostrar ou ocultar senha">👁️</button>
+                </div>
+                <div id="caps-warning" class="caps-warning">⚠️ Caps Lock ativado</div>
             </div>
 
-            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">Entrar no Painel</button>
+            <button type="submit" id="login-submit" class="btn btn-primary" style="width: 100%; justify-content: center;">
+                Entrar no Painel
+            </button>
         </form>
 
-        {% if can_register %}
+        {# Link de cadastro removido do HTML renderizado para não expor o register_token no código-fonte #}
+        {% if can_register and not register_token %}
             <div style="margin-top: 1.2rem; text-align: center;">
-               <!-- <a href="{{ url_for('register', token=register_token if register_token else None) }}" style="color: var(--cyan-neon); font-size: 0.88rem; text-decoration: none;">
-                    Não tem conta? Cadastrar login &rarr;
-                </a> !-->
+                <a href="{{ url_for('register') }}" style="color: var(--cyan-neon); font-size: 0.88rem; text-decoration: none;">
+                    Primeiro acesso? Criar conta de administrador &rarr;
+                </a>
             </div>
         {% endif %}
     </div>
 </div>
+
+<script>
+const passInput = document.getElementById('password');
+const toggleBtn = document.getElementById('toggle-pass');
+const capsWarning = document.getElementById('caps-warning');
+const loginForm = document.getElementById('login-form');
+const submitBtn = document.getElementById('login-submit');
+
+toggleBtn.addEventListener('click', () => {
+    const isPassword = passInput.type === 'password';
+    passInput.type = isPassword ? 'text' : 'password';
+    toggleBtn.textContent = isPassword ? '🙈' : '👁️';
+    passInput.focus();
+});
+
+passInput.addEventListener('keyup', (e) => {
+    capsWarning.style.display = e.getModifierState && e.getModifierState('CapsLock') ? 'block' : 'none';
+});
+
+loginForm.addEventListener('submit', () => {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Autenticando...';
+});
+</script>
 {% endblock %}
