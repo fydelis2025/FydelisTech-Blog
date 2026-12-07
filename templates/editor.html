@@ -322,6 +322,8 @@
         </h2>
 
         <form method="POST" id="post-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
             <div class="form-group">
                 <label class="field-label" for="title">Título do Artigo *</label>
                 <input type="text" id="title" name="title" required value="{{ post.title if post else '' }}">
@@ -489,6 +491,7 @@ const TEMPLATES = {
     bash: "\n```bash\nnasm -f elf64 kernel.asm -o kernel.o\n```\n"
 };
 
+const CSRF_TOKEN = {{ csrf_token() | tojson }};
 const titleInput = document.getElementById('title');
 const subtitleInput = document.getElementById('subtitle');
 const categorySelect = document.getElementById('category');
@@ -514,7 +517,7 @@ if (window.marked) {
 }
 
 /* =========================================================
-   1. SALVAMENTO AUTOMÁTICO (localStorage)
+1. SALVAMENTO AUTOMÁTICO (localStorage)
    ========================================================= */
 let saveTimeout = null;
 
@@ -571,7 +574,7 @@ postForm.addEventListener('submit', () => {
 });
 
 /* =========================================================
-   2. UPLOAD DE IMAGENS (Drag & Drop, Colar Ctrl+V e Botão)
+2. UPLOAD DE IMAGENS (Drag & Drop, Colar Ctrl+V e Botão)
    ========================================================= */
 async function uploadImageFile(file) {
     if (!file || !file.type.startsWith('image/')) {
@@ -580,7 +583,6 @@ async function uploadImageFile(file) {
     }
 
     const placeholder = `\n![Enviando ${file.name}...]()\n`;
-    const insertPos = textarea.selectionStart;
     insertAtCursor(placeholder);
 
     const formData = new FormData();
@@ -589,14 +591,17 @@ async function uploadImageFile(file) {
     try {
         const response = await fetch('/upload-image', {
             method: 'POST',
+            headers: {
+                'X-CSRFToken': CSRF_TOKEN
+            },
             body: formData
         });
 
+        const result = await response.json();
         if (!response.ok) {
-            throw new Error(`Erro HTTP ${response.status}`);
+            throw new Error(result.error || `Erro HTTP ${response.status}`);
         }
 
-        const result = await response.json();
         const markdownImg = `\n![${file.name.replace(/\.[^/.]+$/, '')}](${result.url})\n`;
         textarea.value = textarea.value.replace(placeholder, markdownImg);
         renderPreview();
@@ -605,7 +610,7 @@ async function uploadImageFile(file) {
         console.error('Falha no upload:', err);
         textarea.value = textarea.value.replace(placeholder, `\n![Descrição da imagem](https://URL_DA_IMAGEM)\n`);
         renderPreview();
-        alert('Não foi possível enviar a imagem para /upload-image. Um link de exemplo foi inserido.');
+        alert(`Falha no upload: ${err.message}`);
     }
 }
 
@@ -650,7 +655,7 @@ textarea.addEventListener('paste', (e) => {
 });
 
 /* =========================================================
-   3. PREVIEW (Marked + Highlight.js + KaTeX)
+3. PREVIEW (Marked + Highlight.js + KaTeX)
    ========================================================= */
 function updateStats() {
     const text = textarea.value.trim();
@@ -690,7 +695,7 @@ function renderPreview() {
 }
 
 /* =========================================================
-   4. FUNÇÕES DA BARRA DE FERRAMENTAS E ATALHOS
+4. FUNÇÕES DA BARRA DE FERRAMENTAS E ATALHOS
    ========================================================= */
 function setEditorMode(mode) {
     workspace.classList.remove('preview-only', 'split-view');
@@ -826,6 +831,12 @@ textarea.addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
         e.preventDefault();
         wrapText('*', '*');
+        return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        postForm.requestSubmit();
         return;
     }
 
