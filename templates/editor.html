@@ -35,7 +35,7 @@
         flex-wrap: wrap;
         gap: 0.5rem;
         padding: 0.55rem 0.65rem;
-        background: rgba(9, 5, 18, 0.85);
+        background: rgba(9, 5, 18, 0.92);
         border: 1px solid rgba(157, 78, 221, 0.35);
         border-bottom: none;
         border-radius: 8px 8px 0 0;
@@ -43,15 +43,22 @@
     .toolbar {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.35rem;
+        align-items: center;
+        gap: 0.3rem;
+    }
+    .toolbar-divider {
+        width: 1px;
+        height: 18px;
+        background: rgba(157, 78, 221, 0.4);
+        margin: 0 0.2rem;
     }
     .toolbar button, .mode-tabs button {
         background: rgba(255, 255, 255, 0.05);
         color: #e2e8f0;
         border: 1px solid rgba(0, 240, 255, 0.25);
-        padding: 0.32rem 0.6rem;
+        padding: 0.3rem 0.55rem;
         border-radius: 6px;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 600;
         cursor: pointer;
         transition: all 0.18s ease;
@@ -59,6 +66,7 @@
     .toolbar button:hover, .mode-tabs button:hover {
         background: rgba(0, 240, 255, 0.16);
         color: var(--cyan-neon);
+        border-color: var(--cyan-neon);
     }
     .mode-tabs {
         display: flex;
@@ -70,6 +78,57 @@
         color: #fff;
     }
 
+    /* Popover de Emojis */
+    .emoji-wrapper {
+        position: relative;
+        display: inline-block;
+    }
+    .emoji-popover {
+        display: none;
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 50;
+        width: 270px;
+        background: rgba(13, 8, 26, 0.98);
+        border: 1px solid var(--cyan-neon, #00f0ff);
+        border-radius: 8px;
+        padding: 0.55rem;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.75);
+    }
+    .emoji-popover.open {
+        display: block;
+    }
+    .emoji-category-title {
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--cyan-neon, #00f0ff);
+        margin: 0.35rem 0 0.25rem;
+    }
+    .emoji-category-title:first-child {
+        margin-top: 0;
+    }
+    .emoji-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 0.2rem;
+    }
+    .emoji-grid button {
+        background: transparent;
+        border: 1px solid transparent;
+        font-size: 1.05rem;
+        padding: 0.25rem;
+        border-radius: 5px;
+        cursor: pointer;
+        line-height: 1;
+    }
+    .emoji-grid button:hover {
+        background: rgba(0, 240, 255, 0.18);
+        border-color: rgba(0, 240, 255, 0.4);
+        transform: scale(1.12);
+    }
+
     /* Área de edição e pré-visualização */
     .workspace {
         display: grid;
@@ -79,28 +138,27 @@
         grid-template-columns: 1fr 1fr;
     }
     textarea#content {
-        min-height: 390px;
+        min-height: 410px;
         font-family: 'Consolas', 'Fira Code', monospace;
         font-size: 0.94rem;
         line-height: 1.55;
         resize: vertical;
-        border-radius: 0 0 8px 8px;
+        border-radius: 0;
         tab-size: 4;
     }
     .workspace.split-view textarea#content {
-        border-radius: 0 0 0 8px;
         border-right: 1px solid rgba(0, 240, 255, 0.25);
     }
 
     .preview-pane {
         display: none;
-        min-height: 390px;
-        max-height: 620px;
+        min-height: 410px;
+        max-height: 640px;
         overflow-y: auto;
         padding: 1.1rem 1.25rem;
         background: rgba(13, 8, 26, 0.92);
         border: 1px solid rgba(157, 78, 221, 0.45);
-        border-radius: 0 0 8px 8px;
+        border-radius: 0;
         color: #e2e8f0;
         line-height: 1.65;
     }
@@ -109,7 +167,25 @@
     .workspace.split-view .preview-pane {
         display: block;
         border-left: none;
-        border-radius: 0 0 8px 0;
+    }
+
+    /* Barra de status inferior */
+    .editor-footer-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding: 0.4rem 0.85rem;
+        background: rgba(9, 5, 18, 0.92);
+        border: 1px solid rgba(157, 78, 221, 0.35);
+        border-top: none;
+        border-radius: 0 0 8px 8px;
+        font-size: 0.78rem;
+        color: #94a3b8;
+    }
+    .editor-footer-bar span strong {
+        color: var(--cyan-neon, #00f0ff);
     }
 
     /* Estilos internos da pré-visualização */
@@ -117,12 +193,20 @@
         color: #fff;
         margin: 1rem 0 0.5rem;
     }
+    .preview-pane h1 { font-size: 1.65rem; border-bottom: 1px solid rgba(0, 240, 255, 0.25); padding-bottom: 0.3rem; }
+    .preview-pane h2 { font-size: 1.35rem; color: var(--cyan-neon, #00f0ff); }
     .preview-pane p { margin-bottom: 0.85rem; }
-    .preview-pane ul, .preview-pane ol { padding-left: 1.4rem; margin-bottom: 0.85rem; }
+    .preview-pane ul, .preview-pane ol { padding-left: 1.5rem; margin-bottom: 0.85rem; }
+    .preview-pane li { margin-bottom: 0.25rem; }
+    .preview-pane input[type="checkbox"] { accent-color: var(--cyan-neon, #00f0ff); margin-right: 0.4rem; }
+    .preview-pane hr { border: none; border-top: 1px solid rgba(157, 78, 221, 0.45); margin: 1.2rem 0; }
+    .preview-pane a { color: var(--cyan-neon, #00f0ff); text-decoration: underline; }
     .preview-pane blockquote {
         border-left: 3px solid var(--cyan-neon, #00f0ff);
-        padding-left: 0.9rem;
-        color: var(--silver-muted);
+        background: rgba(0, 240, 255, 0.05);
+        padding: 0.65rem 0.9rem;
+        border-radius: 0 6px 6px 0;
+        color: #cbd5e1;
         margin: 0.85rem 0;
     }
     .preview-pane table {
@@ -170,8 +254,7 @@
 
     @media (max-width: 820px) {
         .workspace.split-view { grid-template-columns: 1fr; }
-        .workspace.split-view textarea#content { border-radius: 0; }
-        .workspace.split-view .preview-pane { border-left: 1px solid rgba(157, 78, 221, 0.45); border-radius: 0 0 8px 8px; }
+        .workspace.split-view .preview-pane { border-left: 1px solid rgba(157, 78, 221, 0.45); }
     }
 </style>
 
@@ -217,15 +300,86 @@
                 <label class="field-label" for="content">Conteúdo em Markdown *</label>
                 <div class="editor-header-bar">
                     <div class="toolbar">
-                        <button type="button" onclick="wrapText('**', '**')"><b>B</b> Negrito</button>
-                        <button type="button" onclick="wrapText('*', '*')"><i>I</i> Itálico</button>
-                        <button type="button" onclick="wrapText('`', '`')">`Inline`</button>
-                        <button type="button" onclick="insertTemplate('h3')">H3</button>
-                        <button type="button" onclick="insertTemplate('center')">↔ Centro</button>
-                        <button type="button" onclick="insertTemplate('image')">🖼 Imagem</button>
-                        <button type="button" onclick="insertTemplate('table')">📊 Tabela</button>
-                        <button type="button" onclick="insertTemplate('nasm')">{ } NASM</button>
-                        <button type="button" onclick="insertTemplate('c')">{ } C</button>
+                        <!-- Formatação de Texto -->
+                        <button type="button" title="Negrito (Ctrl+B)" onclick="wrapText('**', '**')"><b>B</b></button>
+                        <button type="button" title="Itálico (Ctrl+I)" onclick="wrapText('*', '*')"><i>I</i></button>
+                        <button type="button" title="Tachado" onclick="wrapText('~~', '~~')"><s>S</s></button>
+                        <button type="button" title="Código Inline" onclick="wrapText('`', '`')">&lt;/&gt;</button>
+
+                        <span class="toolbar-divider"></span>
+
+                        <!-- Títulos -->
+                        <button type="button" title="Título Principal" onclick="prefixLines('# ')">H1</button>
+                        <button type="button" title="Seção" onclick="prefixLines('## ')">H2</button>
+                        <button type="button" title="Subtítulo" onclick="prefixLines('### ')">H3</button>
+
+                        <span class="toolbar-divider"></span>
+
+                        <!-- Listas e Estrutura -->
+                        <button type="button" title="Lista com Marcadores" onclick="prefixLines('- ')">• Lista</button>
+                        <button type="button" title="Lista Numerada" onclick="numberLines()">1. Numeração</button>
+                        <button type="button" title="Checklist / Tarefas" onclick="prefixLines('- [ ] ')">☑ Tarefa</button>
+                        <button type="button" title="Citação" onclick="prefixLines('> ')">❝ Citação</button>
+                        <button type="button" title="Linha Divisória" onclick="insertTemplate('hr')">— Divisor</button>
+
+                        <span class="toolbar-divider"></span>
+
+                        <!-- Mídia, Links e Alinhamento -->
+                        <button type="button" title="Inserir Link" onclick="insertLink()">🔗 Link</button>
+                        <button type="button" title="Inserir Imagem" onclick="insertTemplate('image')">🖼 Imagem</button>
+                        <button type="button" title="Inserir Tabela" onclick="insertTemplate('table')">📊 Tabela</button>
+                        <button type="button" title="Centralizar Texto" onclick="insertTemplate('center')">↔ Centro</button>
+                        <button type="button" title="Nota de Destaque" onclick="insertTemplate('callout')">💡 Nota</button>
+
+                        <span class="toolbar-divider"></span>
+
+                        <!-- Blocos de Código -->
+                        <button type="button" title="Bloco Assembly NASM" onclick="insertTemplate('nasm')">{ } NASM</button>
+                        <button type="button" title="Bloco Linguagem C" onclick="insertTemplate('c')">{ } C</button>
+                        <button type="button" title="Bloco Terminal / Bash" onclick="insertTemplate('bash')">$_ Bash</button>
+
+                        <span class="toolbar-divider"></span>
+
+                        <!-- Seletor de Emojis -->
+                        <div class="emoji-wrapper">
+                            <button type="button" id="emoji-toggle-btn" title="Inserir Emoji" onclick="toggleEmojiPicker(event)">😀 Emojis ▾</button>
+                            <div id="emoji-popover" class="emoji-popover" onclick="event.stopPropagation()">
+                                <div class="emoji-category-title">Tech & Sistema</div>
+                                <div class="emoji-grid">
+                                    <button type="button" onclick="insertEmoji('🚀')">🚀</button>
+                                    <button type="button" onclick="insertEmoji('🐧')">🐧</button>
+                                    <button type="button" onclick="insertEmoji('⚙️')">⚙️</button>
+                                    <button type="button" onclick="insertEmoji('💻')">💻</button>
+                                    <button type="button" onclick="insertEmoji('🖥️')">🖥️</button>
+                                    <button type="button" onclick="insertEmoji('🧠')">🧠</button>
+                                    <button type="button" onclick="insertEmoji('⚡')">⚡</button>
+                                    <button type="button" onclick="insertEmoji('🔧')">🔧</button>
+                                    <button type="button" onclick="insertEmoji('🛠️')">🛠️</button>
+                                    <button type="button" onclick="insertEmoji('📡')">📡</button>
+                                    <button type="button" onclick="insertEmoji('🔒')">🔒</button>
+                                    <button type="button" onclick="insertEmoji('🛡️')">🛡️</button>
+                                    <button type="button" onclick="insertEmoji('🧬')">🧬</button>
+                                    <button type="button" onclick="insertEmoji('📦')">📦</button>
+                                </div>
+                                <div class="emoji-category-title">Status & Destaques</div>
+                                <div class="emoji-grid">
+                                    <button type="button" onclick="insertEmoji('✅')">✅</button>
+                                    <button type="button" onclick="insertEmoji('❌')">❌</button>
+                                    <button type="button" onclick="insertEmoji('⚠️')">⚠️</button>
+                                    <button type="button" onclick="insertEmoji('🔥')">🔥</button>
+                                    <button type="button" onclick="insertEmoji('💡')">💡</button>
+                                    <button type="button" onclick="insertEmoji('📌')">📌</button>
+                                    <button type="button" onclick="insertEmoji('🎯')">🎯</button>
+                                    <button type="button" onclick="insertEmoji('🐛')">🐛</button>
+                                    <button type="button" onclick="insertEmoji('🚧')">🚧</button>
+                                    <button type="button" onclick="insertEmoji('📝')">📝</button>
+                                    <button type="button" onclick="insertEmoji('📊')">📊</button>
+                                    <button type="button" onclick="insertEmoji('⏱️')">⏱️</button>
+                                    <button type="button" onclick="insertEmoji('🎉')">🎉</button>
+                                    <button type="button" onclick="insertEmoji('👀')">👀</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="mode-tabs">
@@ -236,8 +390,13 @@
                 </div>
 
                 <div id="workspace" class="workspace">
-                    <textarea id="content" name="content" required placeholder="Escreva em Markdown: **negrito**, *itálico*, tabelas, ![alt](url) e blocos ```nasm ou ```c">{{ post.content if post else '' }}</textarea>
+                    <textarea id="content" name="content" required placeholder="Escreva em Markdown: **negrito**, *itálico*, listas (- ou 1.), tabelas, emojis 🚀 e blocos ```nasm ou ```c">{{ post.content if post else '' }}</textarea>
                     <div id="preview-pane" class="preview-pane"></div>
+                </div>
+
+                <div class="editor-footer-bar">
+                    <span>Dica: selecione várias linhas antes de clicar em <strong>• Lista</strong> ou <strong>1. Numeração</strong>.</span>
+                    <span id="editor-stats"><strong>0</strong> palavras · <strong>0</strong> caracteres · ~1 min de leitura</span>
                 </div>
             </div>
 
@@ -253,20 +412,25 @@
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/x86asm.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/bash.min.js"></script>
 
 <script>
 const TEMPLATES = {
-    h3: "\n### Subtítulo\n",
+    hr: "\n---\n",
     center: '\n<div style="text-align: center;">\nTexto centralizado\n</div>\n',
+    callout: "\n> 💡 **Nota Técnica:** Escreva aqui uma observação importante sobre o funcionamento do kernel ou registradores.\n",
     image: "\n![Descrição da imagem](https://URL_DA_IMAGEM)\n",
     table: "\n| Coluna 1 | Coluna 2 | Coluna 3 |\n| :--- | :---: | ---: |\n| Dado A | Dado B | Dado C |\n",
-    nasm: "\n```nasm\nsection .text\n    mov rax, 1\n```\n",
-    c: "\n```c\n#include <stdint.h>\n\nvoid kernel_main(void) {\n    \n}\n```\n"
+    nasm: "\n```nasm\nsection .text\n    global _start\n\n_start:\n    mov rax, 1\n```\n",
+    c: "\n```c\n#include <stdint.h>\n\nvoid kernel_main(void) {\n    \n}\n```\n",
+    bash: "\n```bash\nnasm -f elf64 kernel.asm -o kernel.o\n```\n"
 };
 
 const textarea = document.getElementById('content');
 const previewPane = document.getElementById('preview-pane');
 const workspace = document.getElementById('workspace');
+const emojiPopover = document.getElementById('emoji-popover');
+const editorStats = document.getElementById('editor-stats');
 
 // Registra aliases NASM / ASM no Highlight.js
 if (window.hljs) {
@@ -277,7 +441,16 @@ if (window.marked) {
     marked.setOptions({ breaks: true, gfm: true });
 }
 
+function updateStats() {
+    const text = textarea.value.trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    const chars = textarea.value.length;
+    const readTime = Math.max(1, Math.ceil(words / 200));
+    editorStats.innerHTML = `<strong>${words}</strong> palavras · <strong>${chars}</strong> caracteres · ~${readTime} min de leitura`;
+}
+
 function renderPreview() {
+    updateStats();
     if (!workspace.classList.contains('preview-only') && !workspace.classList.contains('split-view')) {
         return;
     }
@@ -308,15 +481,18 @@ function setEditorMode(mode) {
     }
 }
 
-function insertTemplate(key) {
-    const snippet = TEMPLATES[key] || "";
+function insertAtCursor(text) {
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
-    textarea.value = textarea.value.substring(0, start) + snippet + textarea.value.substring(end);
+    textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(end);
     textarea.focus();
-    const cursorPos = start + snippet.length;
+    const cursorPos = start + text.length;
     textarea.setSelectionRange(cursorPos, cursorPos);
     renderPreview();
+}
+
+function insertTemplate(key) {
+    insertAtCursor(TEMPLATES[key] || "");
 }
 
 function wrapText(prefix, suffix) {
@@ -326,23 +502,144 @@ function wrapText(prefix, suffix) {
     const inserted = prefix + selected + suffix;
     textarea.value = textarea.value.substring(0, start) + inserted + textarea.value.substring(end);
     textarea.focus();
-    const cursorPos = start + inserted.length;
-    textarea.setSelectionRange(cursorPos, cursorPos);
+    textarea.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
     renderPreview();
 }
 
-// Permite usar TAB para indentar código Assembly/C dentro do textarea
+function insertLink() {
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = textarea.value.substring(start, end) || 'texto do link';
+    const inserted = `[${selected}](https://)`;
+    textarea.value = textarea.value.substring(0, start) + inserted + textarea.value.substring(end);
+    textarea.focus();
+    const urlStart = start + selected.length + 3;
+    textarea.setSelectionRange(urlStart, urlStart + 8);
+    renderPreview();
+}
+
+// Adiciona prefixos (- , > , # , - [ ] ) em uma ou várias linhas selecionadas
+function prefixLines(prefix) {
+    const value = textarea.value;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    let lineEnd = value.indexOf('\n', end);
+    if (lineEnd === -1) lineEnd = value.length;
+
+    const selectedBlock = value.substring(lineStart, lineEnd);
+    const lines = selectedBlock.split('\n');
+    const formatted = lines.map(line => {
+        if (!line.trim() && lines.length === 1) return prefix + 'Item';
+        return line.startsWith(prefix) ? line.slice(prefix.length) : prefix + line;
+    }).join('\n');
+
+    textarea.value = value.substring(0, lineStart) + formatted + value.substring(lineEnd);
+    textarea.focus();
+    textarea.setSelectionRange(lineStart, lineStart + formatted.length);
+    renderPreview();
+}
+
+// Numera automaticamente (1. , 2. , 3. ) as linhas selecionadas
+function numberLines() {
+    const value = textarea.value;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    let lineEnd = value.indexOf('\n', end);
+    if (lineEnd === -1) lineEnd = value.length;
+
+    const selectedBlock = value.substring(lineStart, lineEnd);
+    const lines = selectedBlock.split('\n');
+    const formatted = lines.map((line, index) => {
+        const cleanLine = line.replace(/^\d+\.\s+/, '');
+        if (!cleanLine.trim() && lines.length === 1) return '1. Primeiro item';
+        return `${index + 1}. ${cleanLine}`;
+    }).join('\n');
+
+    textarea.value = value.substring(0, lineStart) + formatted + value.substring(lineEnd);
+    textarea.focus();
+    textarea.setSelectionRange(lineStart, lineStart + formatted.length);
+    renderPreview();
+}
+
+// Controle do menu de Emojis
+function toggleEmojiPicker(event) {
+    event.stopPropagation();
+    emojiPopover.classList.toggle('open');
+}
+
+function insertEmoji(emoji) {
+    insertAtCursor(emoji);
+    emojiPopover.classList.remove('open');
+}
+
+document.addEventListener('click', () => {
+    emojiPopover.classList.remove('open');
+});
+
+// Atalhos de teclado: TAB, Ctrl+B, Ctrl+I e auto-continuação de listas no Enter
 textarea.addEventListener('keydown', function (e) {
     if (e.key === 'Tab') {
         e.preventDefault();
+        insertAtCursor("    ");
+        return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        wrapText('**', '**');
+        return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        wrapText('*', '*');
+        return;
+    }
+
+    // Continua listas (- , * , - [ ] , 1. ) ao pressionar Enter
+    if (e.key === 'Enter') {
         const start = this.selectionStart;
-        const end = this.selectionEnd;
-        this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
-        this.selectionStart = this.selectionEnd = start + 4;
-        renderPreview();
+        const lineStart = this.value.lastIndexOf('\n', start - 1) + 1;
+        const currentLine = this.value.substring(lineStart, start);
+
+        const taskMatch = currentLine.match(/^(\s*-\s\[[ xX]\]\s)(.*)/);
+        const bulletMatch = currentLine.match(/^(\s*[-*+]\s)(.*)/);
+        const numMatch = currentLine.match(/^(\s*)(\d+)\.\s(.*)/);
+
+        if (taskMatch) {
+            e.preventDefault();
+            if (!taskMatch[2].trim()) {
+                this.value = this.value.substring(0, lineStart) + this.value.substring(start);
+                this.selectionStart = this.selectionEnd = lineStart;
+            } else {
+                insertAtCursor('\n' + taskMatch[1].replace(/\[[xX]\]/, '[ ]'));
+            }
+        } else if (bulletMatch) {
+            e.preventDefault();
+            if (!bulletMatch[2].trim()) {
+                this.value = this.value.substring(0, lineStart) + this.value.substring(start);
+                this.selectionStart = this.selectionEnd = lineStart;
+            } else {
+                insertAtCursor('\n' + bulletMatch[1]);
+            }
+        } else if (numMatch) {
+            e.preventDefault();
+            if (!numMatch[3].trim()) {
+                this.value = this.value.substring(0, lineStart) + this.value.substring(start);
+                this.selectionStart = this.selectionEnd = lineStart;
+            } else {
+                const nextNum = parseInt(numMatch[2], 10) + 1;
+                insertAtCursor(`\n${numMatch[1]}${nextNum}. `);
+            }
+        }
     }
 });
 
 textarea.addEventListener('input', renderPreview);
+updateStats();
 </script>
 {% endblock %}
