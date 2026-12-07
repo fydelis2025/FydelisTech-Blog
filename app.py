@@ -4,24 +4,27 @@ import os
 import re
 import secrets
 import sqlite3
+import time
 import uuid
 from datetime import datetime
 from functools import wraps
+from urllib.parse import urlparse
+
 from flask import (
     Flask,
     Response,
+    flash,
+    jsonify,
+    redirect,
     render_template,
     request,
-    redirect,
-    url_for,
-    flash,
     session,
-    jsonify,
+    url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
-import markdown
 import bleach
+import markdown
 
 try:
     import psycopg
@@ -34,6 +37,14 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # Limite de 8 MB por upload
 
+# Segurança dos cookies de sessão
+IS_PROD = os.environ.get("FLASK_ENV") == "production" or bool(os.environ.get("FLY_APP_NAME"))
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=IS_PROD,
+)
+
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 DB_PATH = os.environ.get("DB_PATH", "fydelistech.db")
 
@@ -44,6 +55,11 @@ REGISTER_TOKEN = os.environ.get("REGISTER_TOKEN", "").strip()
 UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
 ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+# Controle simples de tentativas de login por IP (Rate Limit)
+LOGIN_ATTEMPTS = {}
+MAX_LOGIN_ATTEMPTS = 5
+LOCKOUT_SECONDS = 300  # 5 minutos
 
 
 def allowed_image_file(filename: str) -> bool:
@@ -95,6 +111,83 @@ ALLOWED_ATTRIBUTES = {
 ALLOWED_PROTOCOLS = ["http", "https", "data"]
 
 
+# =========================================================
+# SEGURANÇA: CSRF, REDIRECT SEGURO, RATE LIMIT E HEADERS
+# =========================================================
+def generate_csrf_token() -> str:
+    if "_csrf_token" not in session:
+        session["_csrf_token"] = secrets.token_hex(32)
+    return session["_csrf_token"]
+
+
+app.jinja_env.globals["csrf_token"] = generate_csrf_token
+
+
+def is_safe_redirect_url(target: str) -> bool:
+    if not target:
+        return False
+    ref_url = urlparse(request.host_url)
+    test_url = urlparse(target)
+    return (not test_url.scheme and not test_url.netloc) or (
+        test_url.scheme in ("http", "https") and ref_url.netloc == test_url.netloc
+    )
+
+
+def get_client_ip() -> str:
+    forwarded = request.headers.get("Fly-Client-IP") or request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.remote_addr or "unknown"
+
+
+def check_rate_limit(ip: str):
+    now = time.time()
+    record = LOGIN_ATTEMPTS.get(ip)
+    if not record:
+        return False, 0
+    if record["locked_until"] > now:
+        return True, int(record["locked_until"] - now)
+    if record["locked_until"] != 0 and record["locked_until"] <= now:
+        LOGIN_ATTEMPTS.pop(ip, None)
+    return False, 0
+
+
+def register_failed_login(ip: str):
+    now = time.time()
+    record = LOGIN_ATTEMPTS.get(ip, {"count": 0, "locked_until": 0})
+    record["count"] += 1
+    if record["count"] >= MAX_LOGIN_ATTEMPTS:
+        record["locked_until"] = now + LOCKOUT_SECONDS
+    LOGIN_ATTEMPTS[ip] = record
+
+
+def clear_login_attempts(ip: str):
+    LOGIN_ATTEMPTS.pop(ip, None)
+
+
+@app.before_request
+def validate_csrf():
+    if request.method == "POST":
+        session_token = session.get("_csrf_token")
+        form_token = request.form.get("csrf_token") or request.headers.get("X-CSRFToken")
+        if not session_token or not form_token or not secrets.compare_digest(session_token, form_token):
+            if request.path == "/upload-image":
+                return jsonify({"error": "Token CSRF inválido. Recarregue a página."}), 403
+            flash("Sessão expirada ou requisição inválida. Tente novamente.", "error")
+            return redirect(request.referrer or url_for("index"))
+
+
+@app.after_request
+def set_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
+# =========================================================
+# BANCO DE DADOS (PostgreSQL / SQLite)
+# =========================================================
 class DBConnection:
     """Wrapper simples para aceitar placeholders '?' tanto no PostgreSQL quanto no SQLite."""
 
@@ -240,7 +333,7 @@ def can_register():
         return False
     if REGISTER_TOKEN:
         token = request.args.get("token", "") or request.form.get("token", "")
-        return token == REGISTER_TOKEN
+        return secrets.compare_digest(token, REGISTER_TOKEN)
     return True
 
 
@@ -248,7 +341,6 @@ def login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if not session.get("logged_in"):
-            # Se for requisição AJAX/JSON (ex: upload de imagem), retorna 401 em JSON
             if request.accept_mimetypes.best == "application/json" or request.path == "/upload-image":
                 return jsonify({"error": "Sessão expirada. Faça login novamente."}), 401
             flash("Faça login para acessar o editor de publicações.", "error")
@@ -258,6 +350,9 @@ def login_required(f):
     return decorated_function
 
 
+# =========================================================
+# SEO: ROBOTS & SITEMAP
+# =========================================================
 @app.route("/robots.txt")
 def robots_txt():
     base_url = request.url_root.rstrip("/")
@@ -305,6 +400,9 @@ def sitemap_xml():
     return Response(xml, mimetype="application/xml")
 
 
+# =========================================================
+# AUTENTICAÇÃO
+# =========================================================
 @app.route("/cadastro", methods=["GET", "POST"])
 def register():
     if not can_register():
@@ -359,9 +457,16 @@ def login():
         return redirect(url_for("index"))
 
     if request.method == "POST":
+        ip = get_client_ip()
+        is_locked, remaining = check_rate_limit(ip)
+        if is_locked:
+            flash(f"Muitas tentativas falhas. Tente novamente em {remaining}s.", "error")
+            return render_template("login.html", can_register=can_register(), register_token=REGISTER_TOKEN), 429
+
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        next_url = request.args.get("next") or url_for("index")
+        raw_next = request.args.get("next", "")
+        next_url = raw_next if is_safe_redirect_url(raw_next) else url_for("index")
 
         with get_db() as conn:
             user = conn.execute(
@@ -370,11 +475,15 @@ def login():
             ).fetchone()
 
         if user and check_password_hash(user["password_hash"], password):
+            clear_login_attempts(ip)
+            session.clear()
             session["logged_in"] = True
             session["username"] = user["username"]
+            generate_csrf_token()  # Gera um novo CSRF token pós-login
             flash("Sessão iniciada com sucesso.", "success")
             return redirect(next_url)
         else:
+            register_failed_login(ip)
             flash("Usuário ou senha inválidos.", "error")
 
     return render_template("login.html", can_register=can_register(), register_token=REGISTER_TOKEN)
@@ -387,6 +496,9 @@ def logout():
     return redirect(url_for("index"))
 
 
+# =========================================================
+# ROTAS DO BLOG E EDITOR
+# =========================================================
 @app.route("/")
 def index():
     category = request.args.get("categoria", "").strip()
@@ -475,7 +587,6 @@ def upload_image():
     save_path = os.path.join(UPLOAD_FOLDER, unique_filename)
     file.save(save_path)
 
-    # _external=True gera a URL completa (http/https), compatível com o filtro first_image
     image_url = url_for("static", filename=f"uploads/{unique_filename}", _external=True)
     return jsonify({"url": image_url}), 200
 
@@ -553,18 +664,37 @@ def edit_post(post_id):
     return render_template("editor.html", post=post, mode="edit")
 
 
+def cleanup_local_uploads(content: str):
+    """Remove arquivos de static/uploads/ referenciados no post excluído."""
+    if not content:
+        return
+    matches = re.findall(r"/static/uploads/([a-f0-9]+\.(?:png|jpg|jpeg|gif|webp))", content)
+    for filename in set(matches):
+        filepath = os.path.join(UPLOAD_FOLDER, filename)
+        if os.path.isfile(filepath):
+            try:
+                os.remove(filepath)
+            except OSError:
+                pass
+
+
 @app.route("/excluir/<int:post_id>", methods=["POST"])
 @login_required
 def delete_post(post_id):
     with get_db() as conn:
+        post = conn.execute("SELECT content FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if post:
+            cleanup_local_uploads(post["content"])
         conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
     flash("Publicação removida.", "success")
     return redirect(url_for("index"))
 
 
+# =========================================================
+# FILTROS JINJA2
+# =========================================================
 @app.template_filter("render_markdown")
 def render_markdown(text):
-    # Converte checklists Markdown (- [ ] e - [x]) antes do parser
     processed = re.sub(
         r"^(\s*[-*+]\s)\[ \]\s+",
         r'\1<input type="checkbox" disabled> ',
