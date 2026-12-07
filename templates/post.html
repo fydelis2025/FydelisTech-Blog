@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 
-{% set clean_desc = post.subtitle if post.subtitle else (post.content[:155] | replace('\n', ' ') | replace('#', '') | replace('*', '')) %}
+{% set clean_desc = post.subtitle if post.subtitle else (post.content | clean_excerpt(155)) %}
+{% set post_cover = post.content | first_image %}
+{% set word_count = post.content.split() | length %}
+{% set read_minutes = ((word_count / 200) | round(0, 'ceil') | int) if word_count > 200 else 1 %}
 
 {% block title %}{{ post.title }} // FydelisTechOS{% endblock %}
 {% block meta_description %}{{ clean_desc }}{% endblock %}
@@ -8,11 +11,14 @@
 {% block og_type %}article{% endblock %}
 {% block og_title %}{{ post.title }} // FydelisTechOS{% endblock %}
 {% block og_description %}{{ clean_desc }}{% endblock %}
+{% if post_cover %}{% block og_image %}{{ post_cover }}{% endblock %}{% endif %}
 {% block twitter_title %}{{ post.title }} // FydelisTechOS{% endblock %}
 {% block twitter_description %}{{ clean_desc }}{% endblock %}
+{% if post_cover %}{% block twitter_image %}{{ post_cover }}{% endblock %}{% endif %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 
 <script type="application/ld+json">
 {
@@ -21,6 +27,7 @@
   "headline": {{ post.title | tojson }},
   "description": {{ clean_desc | tojson }},
   "articleSection": {{ post.category | tojson }},
+  {% if post_cover %}"image": {{ post_cover | tojson }},{% endif %}
   "author": {
     "@type": "Person",
     "name": "Adiel Fontes"
@@ -34,6 +41,117 @@
 </script>
 
 <style>
+  /* Tipografia e elementos internos do artigo */
+  .markdown-body {
+    color: #e2e8f0;
+    line-height: 1.72;
+    font-size: 1.02rem;
+  }
+  .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
+    color: #fff;
+    margin: 1.6rem 0 0.65rem;
+    scroll-margin-top: 85px;
+  }
+  .markdown-body h2 {
+    font-size: 1.45rem;
+    color: var(--cyan-neon, #00f0ff);
+    border-bottom: 1px solid rgba(0, 240, 255, 0.18);
+    padding-bottom: 0.3rem;
+  }
+  .markdown-body p { margin-bottom: 1rem; }
+  .markdown-body ul, .markdown-body ol { padding-left: 1.6rem; margin-bottom: 1rem; }
+  .markdown-body li { margin-bottom: 0.35rem; }
+  .markdown-body input[type="checkbox"] {
+    accent-color: var(--cyan-neon, #00f0ff);
+    margin-right: 0.45rem;
+    transform: scale(1.08);
+  }
+  .markdown-body hr {
+    border: none;
+    border-top: 1px solid rgba(157, 78, 221, 0.45);
+    margin: 1.6rem 0;
+  }
+  .markdown-body a {
+    color: var(--cyan-neon, #00f0ff);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .markdown-body blockquote {
+    border-left: 3px solid var(--cyan-neon, #00f0ff);
+    background: rgba(0, 240, 255, 0.06);
+    padding: 0.8rem 1.05rem;
+    border-radius: 0 8px 8px 0;
+    color: #cbd5e1;
+    margin: 1.2rem 0;
+  }
+  .markdown-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.3rem 0;
+    font-size: 0.94rem;
+    display: block;
+    overflow-x: auto;
+  }
+  .markdown-body th, .markdown-body td {
+    border: 1px solid rgba(157, 78, 221, 0.38);
+    padding: 0.6rem 0.85rem;
+  }
+  .markdown-body th {
+    background: rgba(0, 240, 255, 0.12);
+    color: var(--cyan-neon, #00f0ff);
+    font-weight: 700;
+  }
+  .markdown-body img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 240, 255, 0.28);
+    margin: 1rem 0;
+  }
+  .markdown-body .katex-display {
+    overflow-x: auto;
+    padding: 0.65rem 0;
+  }
+
+  /* Sumário Automático (Table of Contents) */
+  .post-toc {
+    display: none;
+    background: rgba(9, 5, 18, 0.72);
+    border: 1px solid rgba(157, 78, 221, 0.38);
+    border-left: 3px solid var(--purple-neon, #9d4edd);
+    border-radius: 8px;
+    padding: 0.95rem 1.2rem;
+    margin-bottom: 1.6rem;
+  }
+  .post-toc-title {
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cyan-neon, #00f0ff);
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+  .post-toc ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .post-toc li {
+    margin: 0.28rem 0;
+  }
+  .post-toc li.toc-h3 {
+    padding-left: 1.1rem;
+    font-size: 0.9rem;
+  }
+  .post-toc a {
+    color: #cbd5e1;
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+  .post-toc a:hover {
+    color: var(--cyan-neon, #00f0ff);
+  }
+
   /* Estilização dos blocos de código com Syntax Highlighting */
   .code-block-wrapper {
     position: relative;
@@ -163,7 +281,7 @@
       background: #ffffff !important;
       color: #111111 !important;
     }
-    header, nav, footer, .no-print, .post-actions-bar, .admin-actions, .btn-copy-code {
+    header, nav, footer, .no-print, .post-actions-bar, .admin-actions, .btn-copy-code, .post-toc {
       display: none !important;
     }
     .glass-card {
@@ -224,7 +342,9 @@
                 <span style="background: rgba(0, 240, 255, 0.15); color: var(--cyan-neon); padding: 0.25rem 0.75rem; border-radius: 6px; font-weight: 600; font-size: 0.85rem;">
                     {{ post.category }}
                 </span>
-                <span style="color: var(--silver-muted); font-size: 0.9rem;">Publicado em {{ post.created_at }}</span>
+                <span style="color: var(--silver-muted); font-size: 0.88rem;">
+                    Publicado em {{ post.created_at }} · ⏱️ ~{{ read_minutes }} min de leitura
+                </span>
             </div>
 
             <h1 style="font-size: 2.05rem; color: #fff; margin: 0.75rem 0 0.5rem; line-height: 1.25;">{{ post.title }}</h1>
@@ -233,7 +353,13 @@
             {% endif %}
         </div>
 
-        <div class="markdown-body">
+        <!-- Sumário Automático (exibido se houver 2+ subtítulos) -->
+        <nav id="post-toc" class="post-toc no-print" aria-label="Índice do artigo">
+            <div class="post-toc-title">📑 Índice do Artigo</div>
+            <ul id="post-toc-list"></ul>
+        </nav>
+
+        <div class="markdown-body" id="post-content">
             {{ post.content | render_markdown | safe }}
         </div>
 
@@ -241,9 +367,10 @@
             <div style="margin-top: 2rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
                 {% for tag in post.tags.split(',') %}
                     {% if tag.strip() %}
-                        <span style="font-family: monospace; font-size: 0.85rem; color: #d8b4fe; background: rgba(157, 78, 221, 0.2); padding: 0.25rem 0.65rem; border-radius: 6px;">
+                        <a href="{{ url_for('index', q=tag.strip()) }}"
+                           style="font-family: monospace; font-size: 0.85rem; color: #d8b4fe; background: rgba(157, 78, 221, 0.2); padding: 0.25rem 0.65rem; border-radius: 6px; text-decoration: none;">
                             #{{ tag.strip() }}
-                        </span>
+                        </a>
                     {% endif %}
                 {% endfor %}
             </div>
@@ -280,6 +407,7 @@
                 <a href="{{ url_for('edit_post', post_id=post.id) }}" class="btn btn-outline">Editar Publicação</a>
 
                 <form method="POST" action="{{ url_for('delete_post', post_id=post.id) }}" onsubmit="return confirm('Deseja realmente excluir este artigo?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-danger">Excluir Artigo</button>
                 </form>
             </div>
@@ -289,6 +417,9 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/x86asm.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/bash.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 
 <script>
   (function () {
@@ -308,10 +439,45 @@
       if (nativeBtn) nativeBtn.style.display = "none";
     }
 
-    // Configura Highlight.js para Assembly NASM e C
+    // Configura Highlight.js para Assembly NASM, C e Bash
     if (window.hljs) {
       hljs.registerAliases(["nasm", "asm"], { languageName: "x86asm" });
       hljs.highlightAll();
+    }
+
+    // Renderiza fórmulas matemáticas KaTeX no artigo publicado
+    const postContentEl = document.getElementById("post-content");
+    if (window.renderMathInElement && postContentEl) {
+      renderMathInElement(postContentEl, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false },
+          { left: "\\(", right: "\\)", display: false },
+          { left: "\\[", right: "\\]", display: true }
+        ],
+        throwOnError: false
+      });
+    }
+
+    // Gera Sumário Automático (TOC) se houver 2 ou mais subtítulos (H2 / H3)
+    if (postContentEl) {
+      const headings = postContentEl.querySelectorAll("h2, h3");
+      if (headings.length >= 2) {
+        const tocBox = document.getElementById("post-toc");
+        const tocList = document.getElementById("post-toc-list");
+        headings.forEach((h, idx) => {
+          const id = `sec-${idx + 1}`;
+          h.id = id;
+          const li = document.createElement("li");
+          if (h.tagName === "H3") li.className = "toc-h3";
+          const link = document.createElement("a");
+          link.href = `#${id}`;
+          link.textContent = h.textContent;
+          li.appendChild(link);
+          tocList.appendChild(li);
+        });
+        tocBox.style.display = "block";
+      }
     }
 
     // Envolve cada bloco <pre><code> com cabeçalho de linguagem e botão Copiar
