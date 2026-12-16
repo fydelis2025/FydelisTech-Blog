@@ -4,7 +4,7 @@
 {% block content %}
 <style>
     .videos-hero {
-        margin-bottom: 2rem;
+        margin-bottom: 1.75rem;
         padding: 2rem;
         border-radius: 16px;
         background: linear-gradient(135deg, rgba(157, 78, 221, 0.22), rgba(0, 240, 255, 0.08));
@@ -38,6 +38,31 @@
         color: var(--silver-muted);
         max-width: 620px;
         line-height: 1.5;
+    }
+
+    .categories-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .cat-pill {
+        padding: 0.4rem 0.9rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        text-decoration: none;
+        color: var(--silver-text);
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(157, 78, 221, 0.3);
+        transition: 0.2s;
+    }
+
+    .cat-pill:hover, .cat-pill.active {
+        background: var(--purple-neon);
+        color: #fff;
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 12px var(--purple-glow);
     }
 
     /* Vídeo em Destaque (o mais recente) */
@@ -99,6 +124,20 @@
         margin-bottom: 1.15rem;
     }
 
+    .video-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+    }
+
+    .admin-actions {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
     /* Grid para os próximos vídeos */
     .videos-grid {
         display: grid;
@@ -137,9 +176,20 @@
     </div>
     <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
         <a href="{{ url_for('index') }}" class="btn btn-outline">&larr; Voltar aos Artigos</a>
-        <a href="https://www.youtube.com/watch?v={{ videos[0].id }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Abrir no YouTube &nearr;</a>
+        {% if session.get('logged_in') %}
+            <a href="{{ url_for('create_video') }}" class="btn btn-primary">+ Adicionar Vídeo</a>
+        {% endif %}
     </div>
 </section>
+
+{% if categories and categories|length > 1 %}
+<div class="categories-bar">
+    <a href="{{ url_for('videos') }}" class="cat-pill {% if not active_category %}active{% endif %}">Todos</a>
+    {% for cat in categories %}
+        <a href="{{ url_for('videos', categoria=cat) }}" class="cat-pill {% if active_category == cat %}active{% endif %}">{{ cat }}</a>
+    {% endfor %}
+</div>
+{% endif %}
 
 {% if videos %}
     {# Destaque principal: vídeo mais recente #}
@@ -147,8 +197,8 @@
     <article class="glass-card featured-video-card">
         <div class="video-embed">
             <iframe
-                src="https://www.youtube-nocookie.com/embed/{{ latest.id }}?rel=0"
-                title="{{ latest.titulo }}"
+                src="https://www.youtube-nocookie.com/embed/{{ latest.youtube_id }}?rel=0"
+                title="{{ latest.title }}"
                 loading="lazy"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowfullscreen
@@ -156,16 +206,30 @@
             </iframe>
         </div>
         <div class="video-meta-row">
-            <span class="video-cat-badge">{{ latest.categoria or 'Devlog' }}</span>
-            {% if latest.duracao %}
-                <span style="font-family: monospace; font-size: 0.8rem; color: var(--silver-muted);">Duração: {{ latest.duracao }}</span>
+            <span class="video-cat-badge">{{ latest.category or 'Devlog' }}</span>
+            <span style="font-family: monospace; font-size: 0.8rem; color: var(--silver-muted);">
+                {{ latest.created_at }}{% if latest.duration %} &bull; {{ latest.duration }}{% endif %}
+            </span>
+        </div>
+        <h2 class="video-title">{{ latest.title }}</h2>
+        {% if latest.description %}
+            <p class="video-desc">{{ latest.description }}</p>
+        {% endif %}
+        <div class="video-actions">
+            <a href="https://www.youtube.com/watch?v={{ latest.youtube_id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+                Assistir no YouTube &nearr;
+            </a>
+
+            {% if session.get('logged_in') %}
+            <div class="admin-actions">
+                <a href="{{ url_for('edit_video', video_id=latest.id) }}" class="btn btn-outline">Editar</a>
+                <form method="POST" action="{{ url_for('delete_video', video_id=latest.id) }}" onsubmit="return confirm('Tem certeza que deseja excluir este vídeo?');" style="display:inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">Excluir</button>
+                </form>
+            </div>
             {% endif %}
         </div>
-        <h2 class="video-title">{{ latest.titulo }}</h2>
-        <p class="video-desc">{{ latest.descricao }}</p>
-        <a href="https://www.youtube.com/watch?v={{ latest.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
-            Assistir no YouTube &nearr;
-        </a>
     </article>
 
     {# Demais vídeos em grid #}
@@ -176,8 +240,8 @@
                 <div>
                     <div class="video-embed">
                         <iframe
-                            src="https://www.youtube-nocookie.com/embed/{{ v.id }}?rel=0"
-                            title="{{ v.titulo }}"
+                            src="https://www.youtube-nocookie.com/embed/{{ v.youtube_id }}?rel=0"
+                            title="{{ v.title }}"
                             loading="lazy"
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                             allowfullscreen
@@ -185,17 +249,32 @@
                         </iframe>
                     </div>
                     <div class="video-meta-row">
-                        <span class="video-cat-badge">{{ v.categoria or 'Vídeo' }}</span>
-                        {% if v.duracao %}
-                            <span style="font-family: monospace; font-size: 0.78rem; color: var(--silver-muted);">{{ v.duracao }}</span>
-                        {% endif %}
+                        <span class="video-cat-badge">{{ v.category or 'Vídeo' }}</span>
+                        <span style="font-family: monospace; font-size: 0.78rem; color: var(--silver-muted);">
+                            {{ v.created_at }}{% if v.duration %} &bull; {{ v.duration }}{% endif %}
+                        </span>
                     </div>
-                    <h2 class="video-title">{{ v.titulo }}</h2>
-                    <p class="video-desc">{{ v.descricao }}</p>
+                    <h2 class="video-title">{{ v.title }}</h2>
+                    {% if v.description %}
+                        <p class="video-desc">{{ v.description }}</p>
+                    {% endif %}
                 </div>
-                <a href="https://www.youtube.com/watch?v={{ v.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="width: 100%; justify-content: center;">
-                    Assistir no YouTube &nearr;
-                </a>
+
+                <div class="video-actions" style="margin-top: 0.5rem;">
+                    <a href="https://www.youtube.com/watch?v={{ v.youtube_id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+                        YouTube &nearr;
+                    </a>
+
+                    {% if session.get('logged_in') %}
+                    <div class="admin-actions">
+                        <a href="{{ url_for('edit_video', video_id=v.id) }}" class="btn btn-outline">Editar</a>
+                        <form method="POST" action="{{ url_for('delete_video', video_id=v.id) }}" onsubmit="return confirm('Excluir este vídeo?');" style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger">Excluir</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
             </article>
             {% endfor %}
         </div>
@@ -203,7 +282,10 @@
 {% else %}
     <div class="glass-card" style="text-align: center; padding: 3rem;">
         <h3>Nenhum vídeo publicado ainda</h3>
-        <p style="color: var(--silver-muted); margin-top: 0.5rem;">Em breve novos vídeos e demonstrações do sistema.</p>
+        <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Adicione vídeos do seu canal do YouTube pelo painel administrativo.</p>
+        {% if session.get('logged_in') %}
+            <a href="{{ url_for('create_video') }}" class="btn btn-primary">+ Adicionar Primeiro Vídeo</a>
+        {% endif %}
     </div>
 {% endif %}
 {% endblock %}
