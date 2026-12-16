@@ -800,14 +800,36 @@ def delete_post(post_id):
 @app.route("/videos")
 def videos():
     category = request.args.get("categoria", "").strip()
+    page = request.args.get("page", 1, type=int)
+    per_page = 6
+
+    if page < 1:
+        page = 1
+
+    where_clause = " WHERE 1=1"
+    params = []
+
+    if category:
+        where_clause += " AND category = ?"
+        params.append(category)
+
     with get_db() as conn:
-        if category:
-            all_videos = conn.execute(
-                "SELECT * FROM videos WHERE category = ? ORDER BY id DESC",
-                (category,),
-            ).fetchall()
-        else:
-            all_videos = conn.execute("SELECT * FROM videos ORDER BY id DESC").fetchall()
+        count_row = conn.execute(
+            f"SELECT COUNT(*) AS cnt FROM videos{where_clause}",
+            params,
+        ).fetchone()
+        total_videos = count_row["cnt"] if conn.is_pg else count_row[0]
+
+        total_pages = max(1, math.ceil(total_videos / per_page))
+        if page > total_pages:
+            page = total_pages
+
+        offset = (page - 1) * per_page
+
+        paginated_videos = conn.execute(
+            f"SELECT * FROM videos{where_clause} ORDER BY id DESC LIMIT ? OFFSET ?",
+            params + [per_page, offset],
+        ).fetchall()
 
         categories = [
             row["category"]
@@ -818,9 +840,12 @@ def videos():
 
     return render_template(
         "videos.html",
-        videos=all_videos,
+        videos=paginated_videos,
         categories=categories,
         active_category=category,
+        page=page,
+        total_pages=total_pages,
+        total_videos=total_videos,
     )
 
 
