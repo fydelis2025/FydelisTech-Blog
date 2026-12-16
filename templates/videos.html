@@ -40,13 +40,22 @@
         line-height: 1.5;
     }
 
-    .categories-bar {
+    /* Barra de Filtros e Busca (idêntica à index.html) */
+    .filter-bar {
         display: flex;
+        justify-content: space-between;
+        align-items: center;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        gap: 1rem;
         margin-bottom: 1.25rem;
         padding-bottom: 1rem;
         border-bottom: 1px solid rgba(157, 78, 221, 0.2);
+    }
+
+    .categories {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
     }
 
     .cat-pill {
@@ -65,6 +74,27 @@
         color: #fff;
         border-color: var(--cyan-neon);
         box-shadow: 0 0 12px var(--purple-glow);
+    }
+
+    .search-form {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .search-input {
+        background: rgba(11, 7, 22, 0.85);
+        border: 1px solid rgba(0, 240, 255, 0.35);
+        color: #fff;
+        padding: 0.5rem 0.9rem;
+        border-radius: 8px;
+        outline: none;
+        min-width: 240px;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .search-input:focus {
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
     }
 
     .results-meta {
@@ -182,7 +212,7 @@
         font-size: 1.15rem;
     }
 
-    /* Paginação (idêntica à index.html) */
+    /* Paginação */
     .pagination-wrapper {
         margin-top: 2.5rem;
         display: flex;
@@ -253,6 +283,8 @@
         .videos-hero { padding: 1.35rem; }
         .videos-hero h1 { font-size: 1.45rem; }
         .videos-grid { grid-template-columns: 1fr; }
+        .search-form { width: 100%; }
+        .search-input { min-width: 0; flex: 1; }
     }
 </style>
 
@@ -270,23 +302,32 @@
     </div>
 </section>
 
-{% if categories and categories|length > 1 %}
-<div class="categories-bar">
-    <a href="{{ url_for('videos') }}" class="cat-pill {% if not active_category %}active{% endif %}">Todos</a>
-    {% for cat in categories %}
-        <a href="{{ url_for('videos', categoria=cat) }}" class="cat-pill {% if active_category == cat %}active{% endif %}">{{ cat }}</a>
-    {% endfor %}
+<div class="filter-bar">
+    <div class="categories">
+        <a href="{{ url_for('videos') }}" class="cat-pill {% if not active_category %}active{% endif %}">Todos</a>
+        {% for cat in categories %}
+            <a href="{{ url_for('videos', categoria=cat) }}" class="cat-pill {% if active_category == cat %}active{% endif %}">{{ cat }}</a>
+        {% endfor %}
+    </div>
+
+    <form method="GET" action="{{ url_for('videos') }}" class="search-form">
+        {% if active_category %}
+            <input type="hidden" name="categoria" value="{{ active_category }}">
+        {% endif %}
+        <input type="text" name="q" value="{{ search }}" placeholder="Buscar vídeo, tema ou descrição..." class="search-input">
+        <button type="submit" class="btn btn-outline">Buscar</button>
+    </form>
 </div>
-{% endif %}
 
 {% if total_videos is defined %}
 <div class="results-meta">
     <span>
         Exibindo {{ videos|length }} de {{ total_videos }} vídeo(s)
         {% if active_category %} em <strong>{{ active_category }}</strong>{% endif %}
+        {% if search %} para <strong>"{{ search }}"</strong>{% endif %}
     </span>
-    {% if active_category %}
-        <a href="{{ url_for('videos') }}" class="clear-filter">[Limpar filtro]</a>
+    {% if active_category or search %}
+        <a href="{{ url_for('videos') }}" class="clear-filter">[Limpar filtros]</a>
     {% endif %}
 </div>
 {% endif %}
@@ -390,7 +431,7 @@
         <div class="pagination">
             {# Botão Anterior #}
             {% if page > 1 %}
-                <a href="{{ url_for('videos', page=page-1, categoria=active_category or None) }}" class="page-btn">&larr; Anterior</a>
+                <a href="{{ url_for('videos', page=page-1, categoria=active_category or None, q=search or None) }}" class="page-btn">&larr; Anterior</a>
             {% else %}
                 <span class="page-btn disabled">&larr; Anterior</span>
             {% endif %}
@@ -398,7 +439,7 @@
             {# Numeração de Páginas com Reticências #}
             {% for p in range(1, total_pages + 1) %}
                 {% if p == 1 or p == total_pages or (p >= page - 1 and p <= page + 1) %}
-                    <a href="{{ url_for('videos', page=p, categoria=active_category or None) }}"
+                    <a href="{{ url_for('videos', page=p, categoria=active_category or None, q=search or None) }}"
                        class="page-btn {% if p == page %}active{% endif %}">
                         {{ p }}
                     </a>
@@ -409,7 +450,7 @@
 
             {# Botão Próxima #}
             {% if page < total_pages %}
-                <a href="{{ url_for('videos', page=page+1, categoria=active_category or None) }}" class="page-btn">Próxima &rarr;</a>
+                <a href="{{ url_for('videos', page=page+1, categoria=active_category or None, q=search or None) }}" class="page-btn">Próxima &rarr;</a>
             {% else %}
                 <span class="page-btn disabled">Próxima &rarr;</span>
             {% endif %}
@@ -420,10 +461,10 @@
 
 {% else %}
     <div class="glass-card" style="text-align: center; padding: 3rem;">
-        {% if active_category %}
-            <h3>Nenhum vídeo encontrado nessa categoria</h3>
-            <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Não encontramos vídeos cadastrados em <strong>{{ active_category }}</strong>.</p>
-            <a href="{{ url_for('videos') }}" class="btn btn-outline">Limpar Filtro</a>
+        {% if search or active_category %}
+            <h3>Nenhum vídeo encontrado</h3>
+            <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Não encontramos vídeos com os filtros aplicados.</p>
+            <a href="{{ url_for('videos') }}" class="btn btn-outline">Limpar Busca e Filtros</a>
         {% else %}
             <h3>Nenhum vídeo publicado ainda</h3>
             <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Adicione vídeos do seu canal do YouTube pelo painel administrativo.</p>
