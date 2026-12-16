@@ -1,115 +1,461 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Editar Vídeo' if mode == 'edit' else 'Novo Vídeo' }} — FydelisTech{% endblock %}
+{% block title %}Vídeos &amp; Demos — FydelisTech{% endblock %}
 
 {% block content %}
-<div style="max-width: 720px; margin: 0 auto;">
-    <div style="margin-bottom: 1rem;">
-        <a href="{{ url_for('videos') }}" class="btn btn-outline">&larr; Voltar para Vídeos</a>
+<style>
+    .videos-hero {
+        margin-bottom: 1.75rem;
+        padding: 2rem;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(157, 78, 221, 0.22), rgba(0, 240, 255, 0.08));
+        border: 1px solid rgba(0, 240, 255, 0.3);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+    }
+
+    .videos-badge {
+        display: inline-block;
+        font-family: 'Consolas', 'Fira Code', monospace;
+        font-size: 0.75rem;
+        color: var(--cyan-neon);
+        background: rgba(0, 240, 255, 0.1);
+        border: 1px solid rgba(0, 240, 255, 0.3);
+        padding: 0.2rem 0.65rem;
+        border-radius: 99px;
+        margin-bottom: 0.6rem;
+    }
+
+    .videos-hero h1 {
+        font-size: 1.85rem;
+        color: #fff;
+        margin-bottom: 0.35rem;
+    }
+
+    .videos-hero p {
+        color: var(--silver-muted);
+        max-width: 620px;
+        line-height: 1.5;
+    }
+
+    .filter-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+        margin-bottom: 1.25rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid rgba(157, 78, 221, 0.2);
+    }
+
+    .categories {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .cat-pill {
+        padding: 0.4rem 0.9rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        text-decoration: none;
+        color: var(--silver-text);
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(157, 78, 221, 0.3);
+        transition: 0.2s;
+    }
+
+    .cat-pill:hover, .cat-pill.active {
+        background: var(--purple-neon);
+        color: #fff;
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 12px var(--purple-glow);
+    }
+
+    .search-form {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .search-input {
+        background: rgba(11, 7, 22, 0.85);
+        border: 1px solid rgba(0, 240, 255, 0.35);
+        color: #fff;
+        padding: 0.5rem 0.9rem;
+        border-radius: 8px;
+        outline: none;
+        min-width: 240px;
+    }
+
+    .search-input:focus {
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+    }
+
+    .results-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.82rem;
+        color: var(--silver-muted);
+        margin-bottom: 1.25rem;
+        font-family: 'Consolas', monospace;
+    }
+
+    .clear-filter {
+        color: var(--cyan-neon);
+        text-decoration: none;
+    }
+
+    .featured-video-card {
+        margin-bottom: 2.25rem;
+        padding: 1.5rem;
+        border-color: rgba(0, 240, 255, 0.35);
+    }
+
+    .video-embed {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        width: 100%;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid rgba(0, 240, 255, 0.25);
+        background: #070410;
+        margin-bottom: 1.15rem;
+    }
+
+    .video-embed iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+    }
+
+    .video-meta-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.65rem;
+    }
+
+    .video-cat-badge {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--cyan-neon);
+        background: rgba(0, 240, 255, 0.12);
+        border: 1px solid rgba(0, 240, 255, 0.35);
+        padding: 0.2rem 0.6rem;
+        border-radius: 6px;
+    }
+
+    .video-title {
+        font-size: 1.35rem;
+        color: #fff;
+        margin-bottom: 0.5rem;
+        line-height: 1.35;
+    }
+
+    .video-desc {
+        color: var(--silver-muted);
+        font-size: 0.94rem;
+        line-height: 1.55;
+        margin-bottom: 1.15rem;
+    }
+
+    .video-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+    }
+
+    .admin-actions {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
+    .videos-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .video-grid-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .video-grid-card:hover {
+        transform: translateY(-3px);
+        border-color: var(--cyan-neon);
+    }
+
+    .video-grid-card .video-title {
+        font-size: 1.15rem;
+    }
+
+    .pagination-wrapper {
+        margin-top: 2.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .pagination {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.45rem;
+    }
+
+    .page-btn {
+        min-width: 38px;
+        height: 38px;
+        padding: 0 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        font-family: 'Consolas', 'Fira Code', monospace;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: none;
+        color: var(--silver-text);
+        background: rgba(16, 9, 32, 0.85);
+        border: 1px solid rgba(157, 78, 221, 0.35);
+        transition: all 0.2s ease;
+    }
+
+    .page-btn:hover:not(.disabled):not(.active) {
+        border-color: var(--cyan-neon);
+        color: var(--cyan-neon);
+        background: rgba(0, 240, 255, 0.08);
+    }
+
+    .page-btn.active {
+        background: var(--purple-neon);
+        color: #fff;
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 14px var(--purple-glow);
+    }
+
+    .page-btn.disabled {
+        opacity: 0.35;
+        pointer-events: none;
+    }
+
+    .page-ellipsis {
+        color: var(--silver-muted);
+        padding: 0 0.3rem;
+        font-family: monospace;
+    }
+
+    .page-info {
+        font-size: 0.8rem;
+        color: var(--silver-muted);
+        font-family: 'Consolas', monospace;
+    }
+
+    @media (max-width: 600px) {
+        .videos-hero { padding: 1.35rem; }
+        .videos-hero h1 { font-size: 1.45rem; }
+        .videos-grid { grid-template-columns: 1fr; }
+        .search-form { width: 100%; }
+        .search-input { min-width: 0; flex: 1; }
+    }
+</style>
+
+<section class="videos-hero">
+    <div>
+        <span class="videos-badge">YOUTUBE // FYDELISTECH</span>
+        <h1>Vídeos, Demos &amp; Devlogs</h1>
+        <p>Gravações técnicas, testes no QEMU, arquitetura bare-metal, bootloaders e demonstrações práticas do FydelisTechOS.</p>
+    </div>
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <a href="{{ url_for('index') }}" class="btn btn-outline">&larr; Voltar aos Artigos</a>
+        {% if session.get('logged_in') %}
+            <a href="{{ url_for('create_video') }}" class="btn btn-primary">+ Adicionar Vídeo</a>
+        {% endif %}
+    </div>
+</section>
+
+<div class="filter-bar">
+    <div class="categories">
+        <a href="{{ url_for('videos') }}" class="cat-pill {% if not active_category %}active{% endif %}">Todos</a>
+        {% for cat in categories %}
+            <a href="{{ url_for('videos', categoria=cat) }}" class="cat-pill {% if active_category == cat %}active{% endif %}">{{ cat }}</a>
+        {% endfor %}
     </div>
 
-    <div class="glass-card">
-        <span style="display: inline-block; font-family: 'Consolas', monospace; font-size: 0.75rem; color: var(--cyan-neon); background: rgba(0, 240, 255, 0.1); border: 1px solid rgba(0, 240, 255, 0.3); padding: 0.2rem 0.65rem; border-radius: 99px; margin-bottom: 0.75rem;">
-            YOUTUBE // {{ 'EDITAR REGISTO' if mode == 'edit' else 'NOVO VÍDEO' }}
-        </span>
-        <h1 style="font-size: 1.65rem; color: #fff; margin-bottom: 1.5rem;">
-            {{ 'Editar Vídeo do Canal' if mode == 'edit' else 'Publicar Novo Vídeo' }}
-        </h1>
-
-        <form method="POST" action="{{ url_for('edit_video', video_id=video_id or video.id) if mode == 'edit' else url_for('create_video') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-            <div style="margin-bottom: 1.15rem;">
-                <label for="youtube_url" style="display: block; font-size: 0.88rem; color: var(--cyan-neon); font-weight: 600; margin-bottom: 0.4rem;">
-                    Link ou ID do YouTube *
-                </label>
-                <input type="text" id="youtube_url" name="youtube_url" required
-                       value="{{ (video.youtube_url if video and video.youtube_url else (video.youtube_id if video else '')) }}"
-                       placeholder="Ex: https://www.youtube.com/watch?v=k1X6F4AcfRg ou k1X6F4AcfRg"
-                       oninput="updateVideoPreview(this.value)"
-                       style="width: 100%; background: rgba(11, 7, 22, 0.85); border: 1px solid rgba(0, 240, 255, 0.35); color: #fff; padding: 0.65rem 0.9rem; border-radius: 8px; outline: none; font-family: monospace;">
-            </div>
-
-            <!-- Pré-visualização instantânea do vídeo -->
-            <div id="preview-box" style="display: none; margin-bottom: 1.25rem; border-radius: 10px; overflow: hidden; border: 1px solid rgba(0, 240, 255, 0.3); aspect-ratio: 16 / 9; position: relative; background: #070410;">
-                <iframe id="preview-iframe" style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0;" allowfullscreen></iframe>
-            </div>
-
-            <div style="margin-bottom: 1.15rem;">
-                <label for="title" style="display: block; font-size: 0.88rem; color: var(--cyan-neon); font-weight: 600; margin-bottom: 0.4rem;">
-                    Título do Vídeo *
-                </label>
-                <input type="text" id="title" name="title" required
-                       value="{{ video.title if video else '' }}"
-                       placeholder="Ex: FydelisTechOS — Bootloader x86_64 no QEMU"
-                       style="width: 100%; background: rgba(11, 7, 22, 0.85); border: 1px solid rgba(0, 240, 255, 0.35); color: #fff; padding: 0.65rem 0.9rem; border-radius: 8px; outline: none;">
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.15rem;">
-                <div>
-                    <label for="category" style="display: block; font-size: 0.88rem; color: var(--cyan-neon); font-weight: 600; margin-bottom: 0.4rem;">
-                        Categoria
-                    </label>
-                    <input type="text" id="category" name="category"
-                           value="{{ video.category if video else 'Devlog' }}"
-                           placeholder="Ex: Bootloader & VGA, Kernel, Devlog"
-                           style="width: 100%; background: rgba(11, 7, 22, 0.85); border: 1px solid rgba(0, 240, 255, 0.35); color: #fff; padding: 0.65rem 0.9rem; border-radius: 8px; outline: none;">
-                </div>
-
-                <div>
-                    <label for="duration" style="display: block; font-size: 0.88rem; color: var(--cyan-neon); font-weight: 600; margin-bottom: 0.4rem;">
-                        Duração / Tag (opcional)
-                    </label>
-                    <input type="text" id="duration" name="duration"
-                           value="{{ video.duration if video else '' }}"
-                           placeholder="Ex: 12:45 ou Demo"
-                           style="width: 100%; background: rgba(11, 7, 22, 0.85); border: 1px solid rgba(0, 240, 255, 0.35); color: #fff; padding: 0.65rem 0.9rem; border-radius: 8px; outline: none;">
-                </div>
-            </div>
-
-            <div style="margin-bottom: 1.5rem;">
-                <label for="description" style="display: block; font-size: 0.88rem; color: var(--cyan-neon); font-weight: 600; margin-bottom: 0.4rem;">
-                    Descrição / Notas Técnicas
-                </label>
-                <textarea id="description" name="description" rows="4"
-                          placeholder="Resumo do que é demonstrado no vídeo..."
-                          style="width: 100%; background: rgba(11, 7, 22, 0.85); border: 1px solid rgba(0, 240, 255, 0.35); color: #fff; padding: 0.75rem 0.9rem; border-radius: 8px; outline: none; resize: vertical; font-family: inherit;">{{ video.description if video else '' }}</textarea>
-            </div>
-
-            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
-                <a href="{{ url_for('videos') }}" class="btn btn-outline">Cancelar</a>
-                <button type="submit" class="btn btn-primary">
-                    {{ 'Salvar Alterações' if mode == 'edit' else 'Publicar Vídeo' }}
-                </button>
-            </div>
-        </form>
-    </div>
+    <form method="GET" action="{{ url_for('videos') }}" class="search-form">
+        {% if active_category %}
+            <input type="hidden" name="categoria" value="{{ active_category }}">
+        {% endif %}
+        <input type="text" name="q" value="{{ search or '' }}" placeholder="Buscar vídeo, tema ou descrição..." class="search-input">
+        <button type="submit" class="btn btn-outline">Buscar</button>
+    </form>
 </div>
 
-<script>
-function extractYtId(val) {
-    if (!val) return "";
-    val = val.trim();
-    if (/^[A-Za-z0-9_-]{11}$/.test(val)) return val;
-    const m = val.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/);
-    return m ? m[1] : "";
-}
+{% if total_videos is defined %}
+<div class="results-meta">
+    <span>
+        Exibindo {{ videos|length }} de {{ total_videos }} vídeo(s)
+        {% if active_category %} em <strong>{{ active_category }}</strong>{% endif %}
+        {% if search %} para <strong>"{{ search }}"</strong>{% endif %}
+    </span>
+    {% if active_category or search %}
+        <a href="{{ url_for('videos') }}" class="clear-filter">[Limpar filtros]</a>
+    {% endif %}
+</div>
+{% endif %}
 
-function updateVideoPreview(raw) {
-    const id = extractYtId(raw);
-    const box = document.getElementById("preview-box");
-    const iframe = document.getElementById("preview-iframe");
-    if (id) {
-        iframe.src = `https://www.youtube-nocookie.com/embed/${id}?rel=0`;
-        box.style.display = "block";
-    } else {
-        iframe.src = "";
-        box.style.display = "none";
-    }
-}
+{% if videos %}
+    {% if page is not defined or page == 1 %}
+        {% set latest = videos[0] %}
+        {% set grid_videos = videos[1:] %}
+        <article class="glass-card featured-video-card">
+            <div class="video-embed">
+                <iframe
+                    src="https://www.youtube-nocookie.com/embed/{{ latest.youtube_id }}?rel=0"
+                    title="{{ latest.title }}"
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowfullscreen
+                    referrerpolicy="strict-origin-when-cross-origin">
+                </iframe>
+            </div>
+            <div class="video-meta-row">
+                <span class="video-cat-badge">{{ latest.category or 'Devlog' }}</span>
+                <span style="font-family: monospace; font-size: 0.8rem; color: var(--silver-muted);">
+                    {{ latest.created_at }}{% if latest.duration %} &bull; {{ latest.duration }}{% endif %}
+                </span>
+            </div>
+            <h2 class="video-title">{{ latest.title }}</h2>
+            {% if latest.description %}
+                <p class="video-desc">{{ latest.description }}</p>
+            {% endif %}
+            <div class="video-actions">
+                <a href="https://www.youtube.com/watch?v={{ latest.youtube_id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+                    Assistir no YouTube &nearr;
+                </a>
 
-document.addEventListener("DOMContentLoaded", () => {
-    const input = document.getElementById("youtube_url");
-    if (input && input.value) updateVideoPreview(input.value);
-});
-</script>
+                {% if session.get('logged_in') %}
+                <div class="admin-actions">
+                    <a href="{{ url_for('edit_video', video_id=latest.id) }}" class="btn btn-outline">Editar</a>
+                    <form method="POST" action="{{ url_for('delete_video', video_id=latest.id) }}" onsubmit="return confirm('Tem certeza que deseja excluir este vídeo?');" style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger">Excluir</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </article>
+    {% else %}
+        {% set grid_videos = videos %}
+    {% endif %}
+
+    {% if grid_videos %}
+        <div class="videos-grid">
+            {% for v in grid_videos %}
+            <article class="glass-card video-grid-card">
+                <div>
+                    <div class="video-embed">
+                        <iframe
+                            src="https://www.youtube-nocookie.com/embed/{{ v.youtube_id }}?rel=0"
+                            title="{{ v.title }}"
+                            loading="lazy"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowfullscreen
+                            referrerpolicy="strict-origin-when-cross-origin">
+                        </iframe>
+                    </div>
+                    <div class="video-meta-row">
+                        <span class="video-cat-badge">{{ v.category or 'Vídeo' }}</span>
+                        <span style="font-family: monospace; font-size: 0.78rem; color: var(--silver-muted);">
+                            {{ v.created_at }}{% if v.duration %} &bull; {{ v.duration }}{% endif %}
+                        </span>
+                    </div>
+                    <h2 class="video-title">{{ v.title }}</h2>
+                    {% if v.description %}
+                        <p class="video-desc">{{ v.description }}</p>
+                    {% endif %}
+                </div>
+
+                <div class="video-actions" style="margin-top: 0.5rem;">
+                    <a href="https://www.youtube.com/watch?v={{ v.youtube_id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+                        YouTube &nearr;
+                    </a>
+
+                    {% if session.get('logged_in') %}
+                    <div class="admin-actions">
+                        <a href="{{ url_for('edit_video', video_id=v.id) }}" class="btn btn-outline">Editar</a>
+                        <form method="POST" action="{{ url_for('delete_video', video_id=v.id) }}" onsubmit="return confirm('Excluir este vídeo?');" style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger">Excluir</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if total_pages is defined and total_pages > 1 %}
+    <nav class="pagination-wrapper" aria-label="Navegação de páginas de vídeos">
+        <div class="pagination">
+            {% if page > 1 %}
+                <a href="{{ url_for('videos', page=page-1, categoria=active_category or None, q=search or None) }}" class="page-btn">&larr; Anterior</a>
+            {% else %}
+                <span class="page-btn disabled">&larr; Anterior</span>
+            {% endif %}
+
+            {% for p in range(1, total_pages + 1) %}
+                {% if p == 1 or p == total_pages or (p >= page - 1 and p <= page + 1) %}
+                    <a href="{{ url_for('videos', page=p, categoria=active_category or None, q=search or None) }}"
+                       class="page-btn {% if p == page %}active{% endif %}">
+                        {{ p }}
+                    </a>
+                {% elif p == page - 2 or p == page + 2 %}
+                    <span class="page-ellipsis">...</span>
+                {% endif %}
+            {% endfor %}
+
+            {% if page < total_pages %}
+                <a href="{{ url_for('videos', page=page+1, categoria=active_category or None, q=search or None) }}" class="page-btn">Próxima &rarr;</a>
+            {% else %}
+                <span class="page-btn disabled">Próxima &rarr;</span>
+            {% endif %}
+        </div>
+        <span class="page-info">Página {{ page }} de {{ total_pages }}</span>
+    </nav>
+    {% endif %}
+
+{% else %}
+    <div class="glass-card" style="text-align: center; padding: 3rem;">
+        {% if search or active_category %}
+            <h3>Nenhum vídeo encontrado</h3>
+            <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Não encontramos vídeos com os filtros aplicados.</p>
+            <a href="{{ url_for('videos') }}" class="btn btn-outline">Limpar Busca e Filtros</a>
+        {% else %}
+            <h3>Nenhum vídeo publicado ainda</h3>
+            <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Novos vídeos e demos do FydelisTechOS serão publicados em breve.</p>
+            {% if session.get('logged_in') %}
+                <a href="{{ url_for('create_video') }}" class="btn btn-primary">+ Adicionar Primeiro Vídeo</a>
+            {% endif %}
+        {% endif %}
+    </div>
+{% endif %}
 {% endblock %}
