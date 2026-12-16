@@ -112,6 +112,30 @@ ALLOWED_PROTOCOLS = ["http", "https", "data"]
 
 
 # =========================================================
+# CATÁLOGO DE VÍDEOS DO YOUTUBE
+# =========================================================
+# Basta adicionar novos dicionários no topo da lista para aparecerem
+# automaticamente na Home (os 3 primeiros) e na página /videos.
+VIDEOS = [
+    {
+        "id": "k1X6F4AcfRg",
+        "titulo": "FydelisTech - construindo um bootloader do zero",
+        "descricao": "Kernel bare-metal x86 com Multiboot, Hello World direto na memória de vídeo VGA (0xB8000), rodando no QEMU.",
+        "categoria": "Bootloader & VGA",
+        "duracao": "Demo",
+    },
+    # Exemplo para adicionar mais vídeos:
+    # {
+    #     "id": "SEU_VIDEO_ID_AQUI",
+    #     "titulo": "Título do Vídeo",
+    #     "descricao": "Resumo técnico do que foi mostrado.",
+    #     "categoria": "Kernel & Assembly",
+    #     "duracao": "12:45",
+    # },
+]
+
+
+# =========================================================
 # SEGURANÇA: CSRF, REDIRECT SEGURO, RATE LIMIT E HEADERS
 # =========================================================
 def generate_csrf_token() -> str:
@@ -355,6 +379,7 @@ def login_required(f):
 # =========================================================
 BASE_URL = "https://fydelistech.com.br"
 
+
 @app.route("/robots.txt")
 def robots_txt():
     content = (
@@ -377,7 +402,8 @@ def sitemap_xml():
         posts = conn.execute("SELECT id, created_at FROM posts ORDER BY id DESC").fetchall()
 
     urls = [
-        f"  <url><loc>{BASE_URL}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>"
+        f"  <url><loc>{BASE_URL}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>",
+        f"  <url><loc>{BASE_URL}/videos</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>",
     ]
     for p in posts:
         lastmod_tag = ""
@@ -479,7 +505,7 @@ def login():
             session.clear()
             session["logged_in"] = True
             session["username"] = user["username"]
-            generate_csrf_token()  # Gera um novo CSRF token pós-login
+            generate_csrf_token()
             flash("Sessão iniciada com sucesso.", "success")
             return redirect(next_url)
         else:
@@ -497,7 +523,7 @@ def logout():
 
 
 # =========================================================
-# ROTAS DO BLOG E EDITOR
+# ROTAS DO BLOG, VÍDEOS E EDITOR
 # =========================================================
 @app.route("/")
 def index():
@@ -546,6 +572,9 @@ def index():
             ).fetchall()
         ]
 
+    # Envia até 3 vídeos mais recentes para a seção de vídeos da Home
+    featured_videos = VIDEOS[:3]
+
     return render_template(
         "index.html",
         posts=posts,
@@ -555,7 +584,14 @@ def index():
         page=page,
         total_pages=total_pages,
         total_posts=total_posts,
+        featured_videos=featured_videos,
+        total_videos=len(VIDEOS),
     )
+
+
+@app.route("/videos")
+def videos():
+    return render_template("videos.html", videos=VIDEOS)
 
 
 @app.route("/post/<int:post_id>")
