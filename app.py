@@ -98,6 +98,22 @@ def extract_youtube_id(raw_input: str) -> str:
     return ""
 
 
+def iframe_src_filter(tag, name, value):
+    """Permite iframes exclusivamente do domínio youtube-nocookie.com/embed/."""
+    if name in ("title", "loading", "allow", "referrerpolicy"):
+        return True
+    if name == "allowfullscreen":
+        return True
+    if name == "src":
+        return bool(
+            re.fullmatch(
+                r"https://www\.youtube-nocookie\.com/embed/[A-Za-z0-9_-]{11}(\?rel=0)?",
+                value or "",
+            )
+        )
+    return False
+
+
 ALLOWED_TAGS = list(bleach.sanitizer.ALLOWED_TAGS) + [
     "p",
     "br",
@@ -125,12 +141,13 @@ ALLOWED_TAGS = list(bleach.sanitizer.ALLOWED_TAGS) + [
     "em",
     "del",
     "input",
+    "iframe",
 ]
 
 ALLOWED_ATTRIBUTES = {
     **bleach.sanitizer.ALLOWED_ATTRIBUTES,
     "img": ["src", "alt", "title", "width", "height", "style"],
-    "div": ["style", "align"],
+    "div": ["style", "align", "class"],
     "p": ["style", "align"],
     "th": ["align", "style"],
     "td": ["align", "style"],
@@ -138,6 +155,7 @@ ALLOWED_ATTRIBUTES = {
     "pre": ["class"],
     "a": ["href", "title", "target", "rel"],
     "input": ["type", "checked", "disabled"],
+    "iframe": iframe_src_filter,
 }
 
 ALLOWED_PROTOCOLS = ["http", "https", "data"]
@@ -901,12 +919,44 @@ def delete_video(video_id):
 # =========================================================
 # FILTROS JINJA2
 # =========================================================
+def _build_youtube_embed_html(video_id: str) -> str:
+    return (
+        f'<div class="video-embed-post">'
+        f'<iframe src="https://www.youtube-nocookie.com/embed/{video_id}?rel=0" '
+        f'title="Vídeo do YouTube" loading="lazy" '
+        f'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" '
+        f'allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+        f"</div>"
+    )
+
+
 @app.template_filter("render_markdown")
 def render_markdown(text):
+    processed = text or ""
+
+    # 1. Converte @[youtube](URL_OU_ID) em player incorporado
+    def _replace_shortcode(match):
+        vid = extract_youtube_id(match.group(1))
+        return _build_youtube_embed_html(vid) if vid else match.group(0)
+
+    processed = re.sub(r"@\[youtube\]\(([^\)]+)\)", _replace_shortcode, processed)
+
+    # 2. Converte links do YouTube colados sozinhos em uma linha
+    def _replace_standalone_url(match):
+        vid = extract_youtube_id(match.group(1))
+        return _build_youtube_embed_html(vid) if vid else match.group(0)
+
+    processed = re.sub(
+        r"(?m)^\s*(https?://(?:www\.)?(?:youtube\.com/(?:watch\?v=|shorts/|live/|embed/)|youtu\.be/)[A-Za-z0-9_-]{11}[^\s]*)\s*$",
+        _replace_standalone_url,
+        processed,
+    )
+
+    # 3. Checkboxes estilo GitHub Markdown
     processed = re.sub(
         r"^(\s*[-*+]\s)\[ \]\s+",
         r'\1<input type="checkbox" disabled> ',
-        text or "",
+        processed,
         flags=re.MULTILINE,
     )
     processed = re.sub(
@@ -947,7 +997,8 @@ def first_image(text):
 def clean_excerpt(text, limit=140):
     if not text:
         return ""
-    cleaned = re.sub(r"!\[[^\]]*\]\([^\)]*\)", "", text)
+    cleaned = re.sub(r"@\[youtube\]\([^\)]*\)", "", text)
+    cleaned = re.sub(r"!\[[^\]]*\]\([^\)]*\)", "", cleaned)
     cleaned = re.sub(r"```.*?```", "", cleaned, flags=re.DOTALL)
     cleaned = re.sub(r"\$\$.*?\$\$", "", cleaned, flags=re.DOTALL)
     cleaned = re.sub(r"[#>*`]+", "", cleaned)
