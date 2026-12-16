@@ -800,6 +800,7 @@ def delete_post(post_id):
 @app.route("/videos")
 def videos():
     category = request.args.get("categoria", "").strip()
+    search = request.args.get("q", "").strip()
     page = request.args.get("page", 1, type=int)
     per_page = 6
 
@@ -812,6 +813,11 @@ def videos():
     if category:
         where_clause += " AND category = ?"
         params.append(category)
+
+    if search:
+        where_clause += " AND (title LIKE ? OR description LIKE ? OR category LIKE ?)"
+        like_term = f"%{search}%"
+        params.extend([like_term, like_term, like_term])
 
     with get_db() as conn:
         count_row = conn.execute(
@@ -843,6 +849,7 @@ def videos():
         videos=paginated_videos,
         categories=categories,
         active_category=category,
+        search=search,
         page=page,
         total_pages=total_pages,
         total_videos=total_videos,
