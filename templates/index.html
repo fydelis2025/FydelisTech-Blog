@@ -91,6 +91,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 0.5rem;
     }
 
@@ -390,6 +391,81 @@
         font-family: 'Consolas', monospace;
     }
 
+    /* Seção de Vídeos na Home */
+    .home-videos-section {
+        margin-top: 3rem;
+        padding-top: 2rem;
+        border-top: 1px solid rgba(0, 240, 255, 0.2);
+    }
+
+    .videos-home-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .video-facade {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        width: 100%;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid rgba(0, 240, 255, 0.28);
+        background: #070410;
+        margin-bottom: 0.9rem;
+        cursor: pointer;
+    }
+
+    .video-facade img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.35s ease, filter 0.35s ease;
+    }
+
+    .video-facade:hover img {
+        transform: scale(1.04);
+        filter: brightness(0.82);
+    }
+
+    .video-play-btn {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 58px;
+        height: 40px;
+        border-radius: 10px;
+        background: rgba(16, 9, 32, 0.88);
+        border: 1px solid var(--cyan-neon);
+        box-shadow: 0 0 18px rgba(0, 240, 255, 0.4);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .video-facade:hover .video-play-btn {
+        transform: translate(-50%, -50%) scale(1.08);
+        background: var(--purple-neon);
+    }
+
+    .video-play-btn svg {
+        width: 22px;
+        height: 22px;
+        fill: #fff;
+        margin-left: 2px;
+    }
+
+    .video-facade iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+    }
+
     /* Rodapé Sobre */
     .about-strip {
         margin-top: 2.75rem;
@@ -403,7 +479,7 @@
     @media (max-width: 600px) {
         .hero { padding: 1.35rem; }
         .hero h1 { font-size: 1.45rem; }
-        .posts-grid { grid-template-columns: 1fr; }
+        .posts-grid, .videos-home-grid { grid-template-columns: 1fr; }
         .search-form { width: 100%; }
         .search-input { min-width: 0; flex: 1; }
     }
@@ -415,11 +491,14 @@
         <h1>Base de Conhecimento // FydelisTechOS</h1>
         <p>Artigos técnicos, arquitetura bare-metal, Assembly x86_64, drivers nativos, dicas de desenvolvimento e notas de lançamento.</p>
     </div>
-    {% if session.get('logged_in') %}
-        <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Escrever Publicação</a>
-    {% else %}
-        <a href="https://github.com/fydelis2025/FydelisTechOS-V4" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Código-Fonte no GitHub &nearr;</a>
-    {% endif %}
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <a href="{{ url_for('videos') }}" class="btn btn-outline">&#9654; Vídeos &amp; Demos</a>
+        {% if session.get('logged_in') %}
+            <a href="{{ url_for('create_post') }}" class="btn btn-primary">+ Escrever Publicação</a>
+        {% else %}
+            <a href="https://github.com/fydelis2025/FydelisTechOS-V4" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Código-Fonte no GitHub &nearr;</a>
+        {% endif %}
+    </div>
 </section>
 
 <section class="sys-strip">
@@ -513,7 +592,7 @@
                 <div>
                     <div class="post-meta">
                         <span class="badge-cat">{{ post.category }}</span>
-                        <span style="color: var(--silver-muted);">{{ post.created_at }} · ~{{ read_minutes }} min</span>
+                        <span style="color: var(--silver-muted);">{{ post.created_at }} &middot; ~{{ read_minutes }} min</span>
                     </div>
 
                     <a href="{{ url_for('view_post', post_id=post.id) }}" class="post-title" title="{{ post.title }}">{{ post.title }}</a>
@@ -595,6 +674,62 @@
     </div>
 {% endif %}
 
+{# Seção de Vídeos do YouTube na Home #}
+{% if featured_videos %}
+<section class="home-videos-section">
+    <div class="section-heading">
+        <div><span class="prefix">//</span> Vídeos &amp; Demos do Canal</div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            {% if session.get('logged_in') %}
+                <a href="{{ url_for('create_video') }}" class="btn btn-primary" style="padding: 0.35rem 0.85rem; font-size: 0.85rem;">+ Novo Vídeo</a>
+            {% endif %}
+            <a href="{{ url_for('videos') }}" class="btn btn-outline" style="padding: 0.35rem 0.85rem; font-size: 0.85rem;">
+                Ver todos ({{ total_videos }}) &rarr;
+            </a>
+        </div>
+    </div>
+
+    <div class="videos-home-grid">
+        {% for v in featured_videos %}
+        <article class="glass-card post-card">
+            <div>
+                <div class="post-meta">
+                    <span class="badge-cat">{{ v.category or 'YouTube' }}</span>
+                    <span style="color: var(--silver-muted); font-family: monospace;">
+                        {{ v.created_at }}{% if v.duration %} &middot; {{ v.duration }}{% endif %}
+                    </span>
+                </div>
+
+                <div class="video-facade"
+                     data-video-id="{{ v.youtube_id }}"
+                     data-video-title="{{ v.title }}"
+                     onclick="loadYouTubePlayer(this)"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadYouTubePlayer(this);}"
+                     role="button"
+                     tabindex="0"
+                     aria-label="Reproduzir {{ v.title }}">
+                    <img src="https://i.ytimg.com/vi/{{ v.youtube_id }}/hqdefault.jpg" alt="{{ v.title }}" loading="lazy">
+                    <div class="video-play-btn" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    </div>
+                </div>
+
+                <h3 class="post-title" style="margin-bottom: 0.5rem;">{{ v.title }}</h3>
+                {% if v.description %}
+                    <p class="post-excerpt">{{ v.description }}</p>
+                {% endif %}
+            </div>
+
+            <div style="display: flex; gap: 0.5rem;">
+                <a href="{{ url_for('videos') }}" class="btn btn-outline" style="flex: 1; justify-content: center;">Página de Vídeos</a>
+                <a href="https://www.youtube.com/watch?v={{ v.youtube_id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" title="Abrir no YouTube">YouTube &nearr;</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
 <section class="glass-card about-strip">
     <div style="max-width: 680px;">
         <h3 style="color: #fff; margin-bottom: 0.35rem;">Sobre o FydelisTechOS</h3>
@@ -607,4 +742,21 @@
         <a href="https://fydelistech.blogspot.com/" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Blogger &nearr;</a>
     </div>
 </section>
+
+<script>
+function loadYouTubePlayer(el) {
+    if (el.dataset.loaded) return;
+    el.dataset.loaded = "1";
+    const id = el.dataset.videoId;
+    const title = el.dataset.videoTitle || "Vídeo do YouTube";
+    const iframe = document.createElement("iframe");
+    iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0`;
+    iframe.title = title;
+    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    iframe.allowFullscreen = true;
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    el.innerHTML = "";
+    el.appendChild(iframe);
+}
+</script>
 {% endblock %}
