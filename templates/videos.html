@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Vídeos — FydelisTech{% endblock %}
+{% block content %}
+<h1>Vídeos</h1>
+<p>Lives e gravações do canal Fydelis, direto do YouTube.</p>
+
+{% for v in videos %}
+<article class="video-card">
+  <div class="video-embed">
+    <iframe
+      src="https://www.youtube-nocookie.com/embed/{{ v.id }}"
+      title="{{ v.titulo }}"
+      loading="lazy"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin">
+    </iframe>
+  </div>
+  <h2>{{ v.titulo }}</h2>
+  <p>{{ v.descricao }}</p>
+  <a href="https://www.youtube.com/watch?v={{ v.id }}" target="_blank" rel="noopener">
+    Assistir no YouTube
+  </a>
+</article>
+{% endfor %}
