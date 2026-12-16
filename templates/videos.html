@@ -44,7 +44,9 @@
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
-        margin-bottom: 1.5rem;
+        margin-bottom: 1.25rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid rgba(157, 78, 221, 0.2);
     }
 
     .cat-pill {
@@ -65,7 +67,26 @@
         box-shadow: 0 0 12px var(--purple-glow);
     }
 
-    /* Vídeo em Destaque (o mais recente) */
+    .results-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.82rem;
+        color: var(--silver-muted);
+        margin-bottom: 1.25rem;
+        font-family: 'Consolas', monospace;
+    }
+
+    .clear-filter {
+        color: var(--cyan-neon);
+        text-decoration: none;
+    }
+
+    .clear-filter:hover {
+        text-decoration: underline;
+    }
+
+    /* Vídeo em Destaque (exibido no topo da página 1) */
     .featured-video-card {
         margin-bottom: 2.25rem;
         padding: 1.5rem;
@@ -138,7 +159,7 @@
         flex-wrap: wrap;
     }
 
-    /* Grid para os próximos vídeos */
+    /* Grid para os vídeos */
     .videos-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
@@ -159,6 +180,73 @@
 
     .video-grid-card .video-title {
         font-size: 1.15rem;
+    }
+
+    /* Paginação (idêntica à index.html) */
+    .pagination-wrapper {
+        margin-top: 2.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .pagination {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.45rem;
+    }
+
+    .page-btn {
+        min-width: 38px;
+        height: 38px;
+        padding: 0 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        font-family: 'Consolas', 'Fira Code', monospace;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: none;
+        color: var(--silver-text);
+        background: rgba(16, 9, 32, 0.85);
+        border: 1px solid rgba(157, 78, 221, 0.35);
+        transition: all 0.2s ease;
+    }
+
+    .page-btn:hover:not(.disabled):not(.active) {
+        border-color: var(--cyan-neon);
+        color: var(--cyan-neon);
+        background: rgba(0, 240, 255, 0.08);
+        transform: translateY(-1px);
+    }
+
+    .page-btn.active {
+        background: var(--purple-neon);
+        color: #fff;
+        border-color: var(--cyan-neon);
+        box-shadow: 0 0 14px var(--purple-glow);
+    }
+
+    .page-btn.disabled {
+        opacity: 0.35;
+        pointer-events: none;
+        cursor: default;
+    }
+
+    .page-ellipsis {
+        color: var(--silver-muted);
+        padding: 0 0.3rem;
+        font-family: monospace;
+    }
+
+    .page-info {
+        font-size: 0.8rem;
+        color: var(--silver-muted);
+        font-family: 'Consolas', monospace;
     }
 
     @media (max-width: 600px) {
@@ -191,51 +279,67 @@
 </div>
 {% endif %}
 
+{% if total_videos is defined %}
+<div class="results-meta">
+    <span>
+        Exibindo {{ videos|length }} de {{ total_videos }} vídeo(s)
+        {% if active_category %} em <strong>{{ active_category }}</strong>{% endif %}
+    </span>
+    {% if active_category %}
+        <a href="{{ url_for('videos') }}" class="clear-filter">[Limpar filtro]</a>
+    {% endif %}
+</div>
+{% endif %}
+
 {% if videos %}
-    {# Destaque principal: vídeo mais recente #}
-    {% set latest = videos[0] %}
-    <article class="glass-card featured-video-card">
-        <div class="video-embed">
-            <iframe
-                src="https://www.youtube-nocookie.com/embed/{{ latest.youtube_id }}?rel=0"
-                title="{{ latest.title }}"
-                loading="lazy"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowfullscreen
-                referrerpolicy="strict-origin-when-cross-origin">
-            </iframe>
-        </div>
-        <div class="video-meta-row">
-            <span class="video-cat-badge">{{ latest.category or 'Devlog' }}</span>
-            <span style="font-family: monospace; font-size: 0.8rem; color: var(--silver-muted);">
-                {{ latest.created_at }}{% if latest.duration %} &bull; {{ latest.duration }}{% endif %}
-            </span>
-        </div>
-        <h2 class="video-title">{{ latest.title }}</h2>
-        {% if latest.description %}
-            <p class="video-desc">{{ latest.description }}</p>
-        {% endif %}
-        <div class="video-actions">
-            <a href="https://www.youtube.com/watch?v={{ latest.youtube_id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
-                Assistir no YouTube &nearr;
-            </a>
-
-            {% if session.get('logged_in') %}
-            <div class="admin-actions">
-                <a href="{{ url_for('edit_video', video_id=latest.id) }}" class="btn btn-outline">Editar</a>
-                <form method="POST" action="{{ url_for('delete_video', video_id=latest.id) }}" onsubmit="return confirm('Tem certeza que deseja excluir este vídeo?');" style="display:inline;">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-danger">Excluir</button>
-                </form>
+    {# Na página 1, o vídeo mais recente ganha destaque em largura total; nas páginas seguintes todos vão para o grid #}
+    {% if page == 1 %}
+        {% set latest = videos[0] %}
+        {% set grid_videos = videos[1:] %}
+        <article class="glass-card featured-video-card">
+            <div class="video-embed">
+                <iframe
+                    src="https://www.youtube-nocookie.com/embed/{{ latest.youtube_id }}?rel=0"
+                    title="{{ latest.title }}"
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowfullscreen
+                    referrerpolicy="strict-origin-when-cross-origin">
+                </iframe>
             </div>
+            <div class="video-meta-row">
+                <span class="video-cat-badge">{{ latest.category or 'Devlog' }}</span>
+                <span style="font-family: monospace; font-size: 0.8rem; color: var(--silver-muted);">
+                    {{ latest.created_at }}{% if latest.duration %} &bull; {{ latest.duration }}{% endif %}
+                </span>
+            </div>
+            <h2 class="video-title">{{ latest.title }}</h2>
+            {% if latest.description %}
+                <p class="video-desc">{{ latest.description }}</p>
             {% endif %}
-        </div>
-    </article>
+            <div class="video-actions">
+                <a href="https://www.youtube.com/watch?v={{ latest.youtube_id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+                    Assistir no YouTube &nearr;
+                </a>
 
-    {# Demais vídeos em grid #}
-    {% if videos|length > 1 %}
+                {% if session.get('logged_in') %}
+                <div class="admin-actions">
+                    <a href="{{ url_for('edit_video', video_id=latest.id) }}" class="btn btn-outline">Editar</a>
+                    <form method="POST" action="{{ url_for('delete_video', video_id=latest.id) }}" onsubmit="return confirm('Tem certeza que deseja excluir este vídeo?');" style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger">Excluir</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </article>
+    {% else %}
+        {% set grid_videos = videos %}
+    {% endif %}
+
+    {% if grid_videos %}
         <div class="videos-grid">
-            {% for v in videos[1:] %}
+            {% for v in grid_videos %}
             <article class="glass-card video-grid-card">
                 <div>
                     <div class="video-embed">
@@ -279,12 +383,53 @@
             {% endfor %}
         </div>
     {% endif %}
+
+    {# Controle de Paginação #}
+    {% if total_pages is defined and total_pages > 1 %}
+    <nav class="pagination-wrapper" aria-label="Navegação de páginas de vídeos">
+        <div class="pagination">
+            {# Botão Anterior #}
+            {% if page > 1 %}
+                <a href="{{ url_for('videos', page=page-1, categoria=active_category or None) }}" class="page-btn">&larr; Anterior</a>
+            {% else %}
+                <span class="page-btn disabled">&larr; Anterior</span>
+            {% endif %}
+
+            {# Numeração de Páginas com Reticências #}
+            {% for p in range(1, total_pages + 1) %}
+                {% if p == 1 or p == total_pages or (p >= page - 1 and p <= page + 1) %}
+                    <a href="{{ url_for('videos', page=p, categoria=active_category or None) }}"
+                       class="page-btn {% if p == page %}active{% endif %}">
+                        {{ p }}
+                    </a>
+                {% elif p == page - 2 or p == page + 2 %}
+                    <span class="page-ellipsis">...</span>
+                {% endif %}
+            {% endfor %}
+
+            {# Botão Próxima #}
+            {% if page < total_pages %}
+                <a href="{{ url_for('videos', page=page+1, categoria=active_category or None) }}" class="page-btn">Próxima &rarr;</a>
+            {% else %}
+                <span class="page-btn disabled">Próxima &rarr;</span>
+            {% endif %}
+        </div>
+        <span class="page-info">Página {{ page }} de {{ total_pages }}</span>
+    </nav>
+    {% endif %}
+
 {% else %}
     <div class="glass-card" style="text-align: center; padding: 3rem;">
-        <h3>Nenhum vídeo publicado ainda</h3>
-        <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Adicione vídeos do seu canal do YouTube pelo painel administrativo.</p>
-        {% if session.get('logged_in') %}
-            <a href="{{ url_for('create_video') }}" class="btn btn-primary">+ Adicionar Primeiro Vídeo</a>
+        {% if active_category %}
+            <h3>Nenhum vídeo encontrado nessa categoria</h3>
+            <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Não encontramos vídeos cadastrados em <strong>{{ active_category }}</strong>.</p>
+            <a href="{{ url_for('videos') }}" class="btn btn-outline">Limpar Filtro</a>
+        {% else %}
+            <h3>Nenhum vídeo publicado ainda</h3>
+            <p style="color: var(--silver-muted); margin: 0.5rem 0 1.5rem;">Adicione vídeos do seu canal do YouTube pelo painel administrativo.</p>
+            {% if session.get('logged_in') %}
+                <a href="{{ url_for('create_video') }}" class="btn btn-primary">+ Adicionar Primeiro Vídeo</a>
+            {% endif %}
         {% endif %}
     </div>
 {% endif %}
