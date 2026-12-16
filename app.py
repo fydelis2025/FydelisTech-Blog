@@ -353,9 +353,10 @@ def login_required(f):
 # =========================================================
 # SEO: ROBOTS & SITEMAP
 # =========================================================
+BASE_URL = "https://fydelistech.com.br"
+
 @app.route("/robots.txt")
 def robots_txt():
-    base_url = request.url_root.rstrip("/")
     content = (
         "User-agent: *\n"
         "Allow: /\n"
@@ -365,19 +366,18 @@ def robots_txt():
         "Disallow: /editar/\n"
         "Disallow: /excluir/\n"
         "Disallow: /upload-image\n"
-        f"Sitemap: {base_url}/sitemap.xml\n"
+        f"Sitemap: {BASE_URL}/sitemap.xml\n"
     )
     return Response(content, mimetype="text/plain")
 
 
 @app.route("/sitemap.xml")
 def sitemap_xml():
-    base_url = html.escape(request.url_root.rstrip("/"))
     with get_db() as conn:
         posts = conn.execute("SELECT id, created_at FROM posts ORDER BY id DESC").fetchall()
 
     urls = [
-        f"  <url><loc>{base_url}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>"
+        f"  <url><loc>{BASE_URL}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>"
     ]
     for p in posts:
         lastmod_tag = ""
@@ -388,7 +388,7 @@ def sitemap_xml():
             pass
 
         urls.append(
-            f"  <url><loc>{base_url}/post/{p['id']}</loc>{lastmod_tag}<changefreq>weekly</changefreq><priority>0.8</priority></url>"
+            f"  <url><loc>{BASE_URL}/post/{p['id']}</loc>{lastmod_tag}<changefreq>weekly</changefreq><priority>0.8</priority></url>"
         )
 
     xml = (
