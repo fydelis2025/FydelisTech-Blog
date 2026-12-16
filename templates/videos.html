@@ -1,35 +1,209 @@
 {% extends "base.html" %}
-{% block title %}Vídeos — FydelisTech{% endblock %}
+{% block title %}Vídeos &amp; Demos — FydelisTech{% endblock %}
+
 {% block content %}
-<h1>Vídeos</h1>
-<p>Lives e gravações do canal Fydelis, direto do YouTube.</p>
-
-{% for v in videos %}
-<article class="video-card">
-  <div class="video-embed">
-    <iframe
-      src="https://www.youtube-nocookie.com/embed/{{ v.id }}"
-      title="{{ v.titulo }}"
-      loading="lazy"
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-      allowfullscreen
-      referrerpolicy="strict-origin-when-cross-origin">
-    </iframe>
-  </div>
-  <h2>{{ v.titulo }}</h2>
-  <p>{{ v.descricao }}</p>
-  <a href="https://www.youtube.com/watch?v={{ v.id }}" target="_blank" rel="noopener">
-    Assistir no YouTube
-  </a>
-</article>
-{% endfor %}
-
 <style>
-  .video-card { margin: 2rem 0; }
-  .video-embed { position: relative; aspect-ratio: 16 / 9; width: 100%; }
-  .video-embed iframe {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    border: 0; border-radius: 12px;
-  }
+    .videos-hero {
+        margin-bottom: 2rem;
+        padding: 2rem;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(157, 78, 221, 0.22), rgba(0, 240, 255, 0.08));
+        border: 1px solid rgba(0, 240, 255, 0.3);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+    }
+
+    .videos-badge {
+        display: inline-block;
+        font-family: 'Consolas', 'Fira Code', monospace;
+        font-size: 0.75rem;
+        color: var(--cyan-neon);
+        background: rgba(0, 240, 255, 0.1);
+        border: 1px solid rgba(0, 240, 255, 0.3);
+        padding: 0.2rem 0.65rem;
+        border-radius: 99px;
+        margin-bottom: 0.6rem;
+    }
+
+    .videos-hero h1 {
+        font-size: 1.85rem;
+        color: #fff;
+        margin-bottom: 0.35rem;
+    }
+
+    .videos-hero p {
+        color: var(--silver-muted);
+        max-width: 620px;
+        line-height: 1.5;
+    }
+
+    /* Vídeo em Destaque (o mais recente) */
+    .featured-video-card {
+        margin-bottom: 2.25rem;
+        padding: 1.5rem;
+        border-color: rgba(0, 240, 255, 0.35);
+    }
+
+    .video-embed {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        width: 100%;
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid rgba(0, 240, 255, 0.25);
+        background: #070410;
+        margin-bottom: 1.15rem;
+    }
+
+    .video-embed iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+    }
+
+    .video-meta-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.65rem;
+    }
+
+    .video-cat-badge {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--cyan-neon);
+        background: rgba(0, 240, 255, 0.12);
+        border: 1px solid rgba(0, 240, 255, 0.35);
+        padding: 0.2rem 0.6rem;
+        border-radius: 6px;
+    }
+
+    .video-title {
+        font-size: 1.35rem;
+        color: #fff;
+        margin-bottom: 0.5rem;
+        line-height: 1.35;
+    }
+
+    .video-desc {
+        color: var(--silver-muted);
+        font-size: 0.94rem;
+        line-height: 1.55;
+        margin-bottom: 1.15rem;
+    }
+
+    /* Grid para os próximos vídeos */
+    .videos-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+        gap: 1.5rem;
+    }
+
+    .video-grid-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .video-grid-card:hover {
+        transform: translateY(-3px);
+        border-color: var(--cyan-neon);
+    }
+
+    .video-grid-card .video-title {
+        font-size: 1.15rem;
+    }
+
+    @media (max-width: 600px) {
+        .videos-hero { padding: 1.35rem; }
+        .videos-hero h1 { font-size: 1.45rem; }
+        .videos-grid { grid-template-columns: 1fr; }
+    }
 </style>
+
+<section class="videos-hero">
+    <div>
+        <span class="videos-badge">YOUTUBE // FYDELISTECH</span>
+        <h1>Vídeos, Demos &amp; Devlogs</h1>
+        <p>Gravações técnicas, testes no QEMU, arquitetura bare-metal, bootloaders e demonstrações práticas do FydelisTechOS.</p>
+    </div>
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <a href="{{ url_for('index') }}" class="btn btn-outline">&larr; Voltar aos Artigos</a>
+        <a href="https://www.youtube.com/watch?v={{ videos[0].id }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Abrir no YouTube &nearr;</a>
+    </div>
+</section>
+
+{% if videos %}
+    {# Destaque principal: vídeo mais recente #}
+    {% set latest = videos[0] %}
+    <article class="glass-card featured-video-card">
+        <div class="video-embed">
+            <iframe
+                src="https://www.youtube-nocookie.com/embed/{{ latest.id }}?rel=0"
+                title="{{ latest.titulo }}"
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowfullscreen
+                referrerpolicy="strict-origin-when-cross-origin">
+            </iframe>
+        </div>
+        <div class="video-meta-row">
+            <span class="video-cat-badge">{{ latest.categoria or 'Devlog' }}</span>
+            {% if latest.duracao %}
+                <span style="font-family: monospace; font-size: 0.8rem; color: var(--silver-muted);">Duração: {{ latest.duracao }}</span>
+            {% endif %}
+        </div>
+        <h2 class="video-title">{{ latest.titulo }}</h2>
+        <p class="video-desc">{{ latest.descricao }}</p>
+        <a href="https://www.youtube.com/watch?v={{ latest.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+            Assistir no YouTube &nearr;
+        </a>
+    </article>
+
+    {# Demais vídeos em grid #}
+    {% if videos|length > 1 %}
+        <div class="videos-grid">
+            {% for v in videos[1:] %}
+            <article class="glass-card video-grid-card">
+                <div>
+                    <div class="video-embed">
+                        <iframe
+                            src="https://www.youtube-nocookie.com/embed/{{ v.id }}?rel=0"
+                            title="{{ v.titulo }}"
+                            loading="lazy"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowfullscreen
+                            referrerpolicy="strict-origin-when-cross-origin">
+                        </iframe>
+                    </div>
+                    <div class="video-meta-row">
+                        <span class="video-cat-badge">{{ v.categoria or 'Vídeo' }}</span>
+                        {% if v.duracao %}
+                            <span style="font-family: monospace; font-size: 0.78rem; color: var(--silver-muted);">{{ v.duracao }}</span>
+                        {% endif %}
+                    </div>
+                    <h2 class="video-title">{{ v.titulo }}</h2>
+                    <p class="video-desc">{{ v.descricao }}</p>
+                </div>
+                <a href="https://www.youtube.com/watch?v={{ v.id }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="width: 100%; justify-content: center;">
+                    Assistir no YouTube &nearr;
+                </a>
+            </article>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% else %}
+    <div class="glass-card" style="text-align: center; padding: 3rem;">
+        <h3>Nenhum vídeo publicado ainda</h3>
+        <p style="color: var(--silver-muted); margin-top: 0.5rem;">Em breve novos vídeos e demonstrações do sistema.</p>
+    </div>
+{% endif %}
 {% endblock %}
