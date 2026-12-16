@@ -113,6 +113,26 @@
     padding: 0.65rem 0;
   }
 
+  /* Vídeo do YouTube incorporado no artigo */
+  .markdown-body .video-embed-post {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    margin: 1.4rem 0;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 240, 255, 0.32);
+    background: #070410;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+  }
+  .markdown-body .video-embed-post iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
   /* Sumário Automático (Table of Contents) */
   .post-toc {
     display: none;
@@ -281,7 +301,7 @@
       background: #ffffff !important;
       color: #111111 !important;
     }
-    header, nav, footer, .no-print, .post-actions-bar, .admin-actions, .btn-copy-code, .post-toc {
+    header, nav, footer, .no-print, .post-actions-bar, .admin-actions, .btn-copy-code, .post-toc, .video-embed-post {
       display: none !important;
     }
     .glass-card {
@@ -330,7 +350,7 @@
 {% block content %}
 <div style="max-width: 860px; margin: 0 auto;">
     <div class="no-print" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-        <a href="{{ url_for('index') }}" class="btn btn-outline">← Voltar para o Feed</a>
+        <a href="{{ url_for('index') }}" class="btn btn-outline">&larr; Voltar para o Feed</a>
         <button type="button" onclick="window.print()" class="btn-action btn-print" title="Imprimir ou Salvar como PDF">
             🖨️ Imprimir / PDF
         </button>
@@ -343,7 +363,7 @@
                     {{ post.category }}
                 </span>
                 <span style="color: var(--silver-muted); font-size: 0.88rem;">
-                    Publicado em {{ post.created_at }} · ⏱️ ~{{ read_minutes }} min de leitura
+                    Publicado em {{ post.created_at }} &middot; ⏱️ ~{{ read_minutes }} min de leitura
                 </span>
             </div>
 
