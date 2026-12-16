@@ -679,14 +679,9 @@
 <section class="home-videos-section">
     <div class="section-heading">
         <div><span class="prefix">//</span> Vídeos &amp; Demos do Canal</div>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            {% if session.get('logged_in') %}
-                <a href="{{ url_for('create_video') }}" class="btn btn-primary" style="padding: 0.35rem 0.85rem; font-size: 0.85rem;">+ Novo Vídeo</a>
-            {% endif %}
-            <a href="{{ url_for('videos') }}" class="btn btn-outline" style="padding: 0.35rem 0.85rem; font-size: 0.85rem;">
-                Ver todos ({{ total_videos }}) &rarr;
-            </a>
-        </div>
+        <a href="{{ url_for('videos') }}" class="btn btn-outline" style="padding: 0.35rem 0.85rem; font-size: 0.85rem;">
+            Ver todos ({{ total_videos }}) &rarr;
+        </a>
     </div>
 
     <div class="videos-home-grid">
@@ -695,19 +690,12 @@
             <div>
                 <div class="post-meta">
                     <span class="badge-cat">{{ v.category or 'YouTube' }}</span>
-                    <span style="color: var(--silver-muted); font-family: monospace;">
-                        {{ v.created_at }}{% if v.duration %} &middot; {{ v.duration }}{% endif %}
-                    </span>
+                    {% if v.duration %}
+                        <span style="color: var(--silver-muted); font-family: monospace;">{{ v.duration }}</span>
+                    {% endif %}
                 </div>
 
-                <div class="video-facade"
-                     data-video-id="{{ v.youtube_id }}"
-                     data-video-title="{{ v.title }}"
-                     onclick="loadYouTubePlayer(this)"
-                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadYouTubePlayer(this);}"
-                     role="button"
-                     tabindex="0"
-                     aria-label="Reproduzir {{ v.title }}">
+                <div class="video-facade" data-video-id="{{ v.youtube_id }}" data-video-title="{{ v.title }}" onclick="loadYouTubePlayer(this)" role="button" tabindex="0" aria-label="Reproduzir {{ v.title }}">
                     <img src="https://i.ytimg.com/vi/{{ v.youtube_id }}/hqdefault.jpg" alt="{{ v.title }}" loading="lazy">
                     <div class="video-play-btn" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
@@ -715,9 +703,7 @@
                 </div>
 
                 <h3 class="post-title" style="margin-bottom: 0.5rem;">{{ v.title }}</h3>
-                {% if v.description %}
-                    <p class="post-excerpt">{{ v.description }}</p>
-                {% endif %}
+                <p class="post-excerpt">{{ v.description }}</p>
             </div>
 
             <div style="display: flex; gap: 0.5rem;">
