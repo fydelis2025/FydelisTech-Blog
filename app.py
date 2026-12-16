@@ -8,7 +8,7 @@ import time
 import uuid
 from datetime import datetime
 from functools import wraps
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from flask import (
     Flask,
@@ -66,6 +66,38 @@ def allowed_image_file(filename: str) -> bool:
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_IMAGE_EXTENSIONS
 
 
+def extract_youtube_id(raw_input: str) -> str:
+    """Extrai o ID de 11 caracteres de qualquer link do YouTube ou valida um ID direto."""
+    if not raw_input:
+        return ""
+    value = raw_input.strip()
+
+    # Caso já seja apenas o ID (11 caracteres válidos)
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", value):
+        return value
+
+    parsed = urlparse(value)
+    host = (parsed.netloc or "").lower()
+
+    if "youtu.be" in host:
+        candidate = parsed.path.lstrip("/").split("/")[0]
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate):
+            return candidate
+
+    if "youtube.com" in host or "youtube-nocookie.com" in host:
+        if parsed.path == "/watch":
+            v = parse_qs(parsed.query).get("v", [""])[0]
+            if re.fullmatch(r"[A-Za-z0-9_-]{11}", v):
+                return v
+        for prefix in ("/embed/", "/shorts/", "/live/", "/v/"):
+            if parsed.path.startswith(prefix):
+                candidate = parsed.path[len(prefix):].split("/")[0]
+                if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate):
+                    return candidate
+
+    return ""
+
+
 ALLOWED_TAGS = list(bleach.sanitizer.ALLOWED_TAGS) + [
     "p",
     "br",
@@ -109,30 +141,6 @@ ALLOWED_ATTRIBUTES = {
 }
 
 ALLOWED_PROTOCOLS = ["http", "https", "data"]
-
-
-# =========================================================
-# CATÁLOGO DE VÍDEOS DO YOUTUBE
-# =========================================================
-# Basta adicionar novos dicionários no topo da lista para aparecerem
-# automaticamente na Home (os 3 primeiros) e na página /videos.
-VIDEOS = [
-    {
-        "id": "k1X6F4AcfRg",
-        "titulo": "FydelisTech - construindo um bootloader do zero",
-        "descricao": "Kernel bare-metal x86 com Multiboot, Hello World direto na memória de vídeo VGA (0xB8000), rodando no QEMU.",
-        "categoria": "Bootloader & VGA",
-        "duracao": "Demo",
-    },
-    # Exemplo para adicionar mais vídeos:
-    # {
-    #     "id": "SEU_VIDEO_ID_AQUI",
-    #     "titulo": "Título do Vídeo",
-    #     "descricao": "Resumo técnico do que foi mostrado.",
-    #     "categoria": "Kernel & Assembly",
-    #     "duracao": "12:45",
-    # },
-]
 
 
 # =========================================================
@@ -284,6 +292,17 @@ def init_db():
                     created_at TEXT NOT NULL
                 )
             """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS videos (
+                    id SERIAL PRIMARY KEY,
+                    youtube_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    description TEXT,
+                    category TEXT NOT NULL,
+                    duration TEXT,
+                    created_at TEXT NOT NULL
+                )
+            """)
         else:
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS users (
@@ -301,6 +320,17 @@ def init_db():
                     category TEXT NOT NULL,
                     tags TEXT,
                     content TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS videos (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    youtube_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    description TEXT,
+                    category TEXT NOT NULL,
+                    duration TEXT,
                     created_at TEXT NOT NULL
                 )
             """)
@@ -340,6 +370,24 @@ def init_db():
                 ),
             )
 
+        v_row = conn.execute("SELECT COUNT(*) AS cnt FROM videos").fetchone()
+        v_count = v_row["cnt"] if conn.is_pg else v_row[0]
+        if v_count == 0:
+            conn.execute(
+                """
+                INSERT INTO videos (youtube_id, title, description, category, duration, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "k1X6F4AcfRg",
+                    "FydelisTech - construindo um bootloader do zero",
+                    "Kernel bare-metal x86 com Multiboot, Hello World direto na memória de vídeo VGA (0xB8000), rodando no QEMU.",
+                    "Bootloader & VGA",
+                    "Demo",
+                    datetime.now().strftime("%d/%m/%Y %H:%M"),
+                ),
+            )
+
 
 init_db()
 
@@ -367,7 +415,7 @@ def login_required(f):
         if not session.get("logged_in"):
             if request.accept_mimetypes.best == "application/json" or request.path == "/upload-image":
                 return jsonify({"error": "Sessão expirada. Faça login novamente."}), 401
-            flash("Faça login para acessar o editor de publicações.", "error")
+            flash("Faça login para acessar o painel administrativo.", "error")
             return redirect(url_for("login", next=request.path))
         return f(*args, **kwargs)
 
@@ -390,6 +438,9 @@ def robots_txt():
         "Disallow: /novo\n"
         "Disallow: /editar/\n"
         "Disallow: /excluir/\n"
+        "Disallow: /videos/novo\n"
+        "Disallow: /videos/editar/\n"
+        "Disallow: /videos/excluir/\n"
         "Disallow: /upload-image\n"
         f"Sitemap: {BASE_URL}/sitemap.xml\n"
     )
@@ -523,7 +574,7 @@ def logout():
 
 
 # =========================================================
-# ROTAS DO BLOG, VÍDEOS E EDITOR
+# ROTAS DO BLOG E EDITOR DE POSTS
 # =========================================================
 @app.route("/")
 def index():
@@ -572,8 +623,12 @@ def index():
             ).fetchall()
         ]
 
-    # Envia até 3 vídeos mais recentes para a seção de vídeos da Home
-    featured_videos = VIDEOS[:3]
+        featured_videos = conn.execute(
+            "SELECT * FROM videos ORDER BY id DESC LIMIT 3"
+        ).fetchall()
+
+        vid_count_row = conn.execute("SELECT COUNT(*) AS cnt FROM videos").fetchone()
+        total_videos = vid_count_row["cnt"] if conn.is_pg else vid_count_row[0]
 
     return render_template(
         "index.html",
@@ -585,13 +640,8 @@ def index():
         total_pages=total_pages,
         total_posts=total_posts,
         featured_videos=featured_videos,
-        total_videos=len(VIDEOS),
+        total_videos=total_videos,
     )
-
-
-@app.route("/videos")
-def videos():
-    return render_template("videos.html", videos=VIDEOS)
 
 
 @app.route("/post/<int:post_id>")
@@ -724,6 +774,128 @@ def delete_post(post_id):
         conn.execute("DELETE FROM posts WHERE id = ?", (post_id,))
     flash("Publicação removida.", "success")
     return redirect(url_for("index"))
+
+
+# =========================================================
+# ROTAS DE VÍDEOS DO YOUTUBE (PÚBLICO + ADMIN CRUD)
+# =========================================================
+@app.route("/videos")
+def videos():
+    category = request.args.get("categoria", "").strip()
+    with get_db() as conn:
+        if category:
+            all_videos = conn.execute(
+                "SELECT * FROM videos WHERE category = ? ORDER BY id DESC",
+                (category,),
+            ).fetchall()
+        else:
+            all_videos = conn.execute("SELECT * FROM videos ORDER BY id DESC").fetchall()
+
+        categories = [
+            row["category"]
+            for row in conn.execute(
+                "SELECT DISTINCT category FROM videos ORDER BY category ASC"
+            ).fetchall()
+        ]
+
+    return render_template(
+        "videos.html",
+        videos=all_videos,
+        categories=categories,
+        active_category=category,
+    )
+
+
+@app.route("/videos/novo", methods=["GET", "POST"])
+@login_required
+def create_video():
+    if request.method == "POST":
+        raw_youtube = request.form.get("youtube_url", "").strip()
+        youtube_id = extract_youtube_id(raw_youtube)
+        title = request.form.get("title", "").strip()
+        description = request.form.get("description", "").strip()
+        category = request.form.get("category", "Devlog").strip() or "Devlog"
+        duration = request.form.get("duration", "").strip()
+
+        if not youtube_id:
+            flash("Link ou ID do YouTube inválido. Cole a URL completa ou o código de 11 caracteres.", "error")
+            return render_template("video_editor.html", video=request.form, mode="create")
+
+        if not title:
+            flash("O título do vídeo é obrigatório.", "error")
+            return render_template("video_editor.html", video=request.form, mode="create")
+
+        with get_db() as conn:
+            conn.execute(
+                """
+                INSERT INTO videos (youtube_id, title, description, category, duration, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    youtube_id,
+                    title,
+                    description,
+                    category,
+                    duration,
+                    datetime.now().strftime("%d/%m/%Y %H:%M"),
+                ),
+            )
+
+        flash("Vídeo publicado com sucesso!", "success")
+        return redirect(url_for("videos"))
+
+    return render_template("video_editor.html", video=None, mode="create")
+
+
+@app.route("/videos/editar/<int:video_id>", methods=["GET", "POST"])
+@login_required
+def edit_video(video_id):
+    with get_db() as conn:
+        video = conn.execute("SELECT * FROM videos WHERE id = ?", (video_id,)).fetchone()
+
+    if not video:
+        flash("Vídeo não encontrado.", "error")
+        return redirect(url_for("videos"))
+
+    if request.method == "POST":
+        raw_youtube = request.form.get("youtube_url", "").strip()
+        youtube_id = extract_youtube_id(raw_youtube)
+        title = request.form.get("title", "").strip()
+        description = request.form.get("description", "").strip()
+        category = request.form.get("category", "Devlog").strip() or "Devlog"
+        duration = request.form.get("duration", "").strip()
+
+        if not youtube_id:
+            flash("Link ou ID do YouTube inválido.", "error")
+            return render_template("video_editor.html", video=request.form, mode="edit", video_id=video_id)
+
+        if not title:
+            flash("O título do vídeo é obrigatório.", "error")
+            return render_template("video_editor.html", video=request.form, mode="edit", video_id=video_id)
+
+        with get_db() as conn:
+            conn.execute(
+                """
+                UPDATE videos
+                SET youtube_id = ?, title = ?, description = ?, category = ?, duration = ?
+                WHERE id = ?
+                """,
+                (youtube_id, title, description, category, duration, video_id),
+            )
+
+        flash("Vídeo atualizado com sucesso!", "success")
+        return redirect(url_for("videos"))
+
+    return render_template("video_editor.html", video=video, mode="edit", video_id=video_id)
+
+
+@app.route("/videos/excluir/<int:video_id>", methods=["POST"])
+@login_required
+def delete_video(video_id):
+    with get_db() as conn:
+        conn.execute("DELETE FROM videos WHERE id = ?", (video_id,))
+    flash("Vídeo removido com sucesso.", "success")
+    return redirect(url_for("videos"))
 
 
 # =========================================================
